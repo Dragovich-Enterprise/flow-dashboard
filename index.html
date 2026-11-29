@@ -1837,7 +1837,7 @@ const COUNTED = { spend: "spending", refund: "refund", income: "income", transfe
 function txRow(t) { const a = acctOf(t.account_id), raw = t.name && t.name !== tname(t) ? t.name : undefined;
   const tg = txTags(t).map(g => g.name);
   return { ref: refOf(t.transaction_id), date: t.date, name: tname(t), bank_description: raw, amount: r2(t.amount), category: pretty(eff(t)), counted_as: COUNTED[t._k] || t._k, account: a ? (a.nickname || a.name) : "Cash", tags: tg.length ? tg : undefined }; }
-function nwChange(days) { const s = nwSeries(false); if (!s.vals.length) return null; const i = Math.max(0, s.vals.length - 1 - days); return s.labels[i] >= s.start ? r0(s.vals[s.vals.length - 1] - s.vals[i]) : null; }
+function nwChange(days) { const s = nwSeries(false); if (!s.vals.length) return null; const i = Math.max(0, s.vals.length - 1 - days); return s.labels[i] >= s.start ? r0(nwDelta(s, i, s.vals.length - 1)) : null; }
 
 const AI_TOOLS = {
   month_summary({ month }) {
@@ -2334,8 +2334,8 @@ function renderOverview() {
   $("kSpentSub").innerHTML = pSp ? `${deltaHTML(spent, pSp, true)} <span>${money(Math.abs(spent - pSp))} ${spent > pSp ? "more" : "less"} ${pLbl}</span>` : (refunds > 0.5 ? `after ${money(refunds)} in refunds` : "&nbsp;");
   $("kRate").textContent = inc ? `${Math.round(flow / inc * 100)}% of income saved` : " ";
   if (S.accts.length || manualAll().length) countTo($("kNet"), netWorth().net); else $("kNet").textContent = "–";
-  const nw = nwSeries(false), n30 = nw.vals.length > 30 ? nw.vals[nw.vals.length - 31] : nw.vals[0], nwNow = nw.vals[nw.vals.length - 1];
-  $("kNetSub").innerHTML = S.accts.length ? (nw.vals.length > 7 ? `<span class="${nwNow >= n30 ? "pos" : "neg"}">${nwNow >= n30 ? "▲" : "▼"} ${money(Math.abs(nwNow - n30))}</span> in 30 days` : `${S.accts.length} accounts`) : "";
+  const nw = nwSeries(false), nwL = nw.vals.length - 1, nw30 = nwL > 0 ? nwDelta(nw, Math.max(0, nwL - 30), nwL) : 0;
+  $("kNetSub").innerHTML = S.accts.length ? (nw.vals.length > 7 ? `<span class="${nw30 >= 0 ? "pos" : "neg"}">${nw30 >= 0 ? "▲" : "▼"} ${money(Math.abs(nw30))}</span> in 30 days` : `${S.accts.length} accounts`) : "";
   if ($("kIncOut")) $("kIncOut").onclick = e => { e.stopPropagation(); showLeftOut(); };
 
   const merch = sumBy(rtx.filter(isSpendish), t => tname(t), t => t.amount), visits = sumBy(rtx.filter(t => t._k === "spend"), t => tname(t), () => 1);
@@ -2558,31 +2558,50 @@ function drawCharts() {
 }
 
 /** Net worth over time, rebuilt from today's balances by undoing each day's cash and card activity.
- *  Each bank only sends history back to some date (USAA sent 18 months, Capital One about 3). Before a bank's
- *  history begins it counts as $0 here, so money that arrived from outside your tracked accounts shows up as a
- *  step on the day that bank's history starts. Connections with only a handful of transactions (a card you rarely use)
- *  and investments (Plaid has no past balances for them) are held at today's value the whole way. */
+ *  An account only counts from the first day Headroom has real numbers for it: a bank from the first transaction it
+ *  sent (or its first recorded balance, if it has sent none), an investment from its rebuilt or recorded history, and
+ *  something you added by hand from its first saved value. Before that it's $0, so the line steps on the day it joins.
+ *  Those steps are kept apart (adj), so changes over a range don't count an account joining as money gained.
+ *  Split parts are skipped: the original charge already carries the full amount. CSV imports count (they reach back
+ *  before what the bank sent through Plaid). */
 function nwSeries(cashOnly) {
   const walkable = ["depository", "credit", "loan"], val = a => (["credit", "loan"].includes(a.type) ? -1 : 1) * Number(a.current_balance || 0);
+  const keep = t => !t.split_of, today = todayISO();
   const acct = Object.fromEntries(S.accts.map(a => [a.account_id, a])), items = {};
   S.accts.forEach(a => { if (!walkable.includes(a.type)) return; const it = items[a.item_id] = items[a.item_id] || { id: a.item_id, n: 0, first: null, now: 0, byDay: {}, accts: [] }; it.now += val(a); it.accts.push(a); });
-  S.tx.forEach(t => { const a = acct[t.account_id]; if (!a || !walkable.includes(a.type)) return; const it = items[a.item_id];
+  S.tx.forEach(t => { const a = acct[t.account_id]; if (!a || !walkable.includes(a.type) || !keep(t)) return; const it = items[a.item_id];
     it.n++; it.byDay[t.date] = (it.byDay[t.date] || 0) + t.amount; if (!it.first || t.date < it.first) it.first = t.date; });
-  const all = Object.values(items), real = all.filter(it => it.n >= 10).sort((x, y) => x.first < y.first ? -1 : 1);
-  let base = all.filter(it => it.n < 10).reduce((s, it) => s + it.now, 0);
-  let invOn = null;
-  if (!cashOnly && invAccts().length) { const ser = invData().ser; invOn = d => ser.reduce((t, s) => t + valOn(s, d), 0); }
-  const mStart = manualAll().length ? ((S.manualVals || []).map(v => v.day).sort()[0] || todayISO()) : null;
-  const start = real.length ? real[0].first : mStart && dstr(dnum(mStart) - 1), labels = [], vals = [], cur = Object.fromEntries(real.map(it => [it.id, it.now])), joinVal = {};
-  if (start) for (let d = dnum(todayISO()); d >= dnum(start); d--) { const k = dstr(d);
-    let tot = base + (invOn ? invOn(k) : 0) + manualNet(k, cashOnly); real.forEach(it => { if (k >= it.first) tot += cur[it.id]; if (k === it.first) joinVal[it.id] = cur[it.id]; cur[it.id] += it.byDay[k] || 0; });
+  const snapFirst = {}; (S.snaps || []).forEach(x => { if (!snapFirst[x.account_id] || x.snap_date < snapFirst[x.account_id]) snapFirst[x.account_id] = x.snap_date; });
+  const all = Object.values(items);
+  // a bank that has sent no transactions yet counts from its first recorded balance, or from today
+  all.forEach(it => { if (!it.first) it.first = it.accts.map(a => snapFirst[a.account_id]).filter(Boolean).sort()[0] || today; });
+  const real = all.filter(it => it.n >= 10).sort((x, y) => x.first < y.first ? -1 : 1);
+  const ser = !cashOnly && invAccts().length ? invData().ser : [];
+  const man = manualAll().filter(x => !cashOnly || manualInCash(x)).map(x => ({ x, first: manualFirst(x) }));
+  // the chart starts where the first well-covered bank's history does; with none, where anything's history does
+  let start = real.length ? real[0].first : null;
+  if (!start) { const c = [...all.map(it => it.first), ...ser.filter(x => x.days.length > 1).map(x => x.start), ...man.map(m => m.first)].filter(Boolean).sort()[0];
+    if (c) start = dstr(dnum(c) - 1); }
+  const labels = [], vals = [], cur = Object.fromEntries(all.map(it => [it.id, it.now])), joins = {};
+  const nameOf = it => (S.inst || {})[it.id] || (it.accts.slice().sort((x, y) => Math.abs(val(y)) - Math.abs(val(x)))[0] || {}).name || "A bank";
+  const join = (d, name, v) => { if (!start || d <= start || Math.abs(v) < 1) return; const j = joins[d] = joins[d] || { names: [], amount: 0 }; j.names.push(name); j.amount += v; };
+  if (start) for (let d = dnum(today); d >= dnum(start); d--) { const k = dstr(d);
+    let tot = ser.reduce((t, x) => t + valOn(x, k), 0) + manualNet(k, cashOnly);
+    all.forEach(it => { if (k >= it.first) tot += cur[it.id]; if (k === it.first) join(k, nameOf(it), cur[it.id]); cur[it.id] += it.byDay[k] || 0; });
     labels.push(k); vals.push(Math.round(tot)); }
   labels.reverse(); vals.reverse();
-  const nameOf = it => (S.inst || {})[it.id] || (it.accts.slice().sort((x, y) => Math.abs(val(y)) - Math.abs(val(x)))[0] || {}).name || "A bank";
-  // a bank whose history starts after the chart does: the line steps up (or down) by its balance that day
-  const events = real.slice(1).map(it => ({ date: it.first, name: nameOf(it), amount: Math.round(joinVal[it.id] || 0) })).filter(e => Math.abs(e.amount) >= 50);
-  return { labels, vals, start, events };
+  ser.forEach(x => join(x.start, invName(x.a), valOn(x, x.start)));
+  man.forEach(m => join(m.first, m.x.name || manualLabel(m.x), (isDebtKind(m.x.kind) ? -1 : 1) * manualOn(m.x, m.first)));
+  // running total of those steps, one per day on the chart
+  let run = 0; const adj = labels.map(l => (run += joins[l] ? joins[l].amount : 0, Math.round(run)));
+  const nameList = n => n.length <= 2 ? n.join(" and ") : `${n[0]} and ${n.length - 1} more`;
+  const events = Object.entries(joins).map(([date, j]) => ({ date, name: nameList(j.names), n: j.names.length, amount: Math.round(j.amount) })).filter(e => Math.abs(e.amount) >= 50).sort((x, y) => x.date < y.date ? -1 : 1);
+  return { labels, vals, start, events, adj };
 }
+/** Change in net worth between two points on the series, leaving out accounts that joined in between. */
+const nwDelta = (s, i0, i1) => (s.vals[i1] - s.vals[i0]) - ((s.adj || [])[i1] - (s.adj || [])[i0] || 0);
+/** Accounts that joined after `from` and on or before `to`: their total, and their names. */
+const nwJoinsIn = (s, from, to) => (s.events || []).filter(e => e.date > from && e.date <= to);
 const NW_RANGES = { "1w": 7, "1m": 30, "3m": 91, "6m": 182, "1y": 365, all: 1e5 };
 S.nwRange = store.get("hr_nw_range") || "3m"; S.nwFit = store.get("hr_nw_fit") !== false;
 document.querySelectorAll("#nwRange [data-r]").forEach(b => b.onclick = () => { if (b.disabled) return; S.nwRange = b.dataset.r; store.set("hr_nw_range", S.nwRange); drawNetWorth(); });
@@ -2599,11 +2618,15 @@ function drawNetWorth() {
   const from = dstr(dnum(todayISO()) - NW_RANGES[S.nwRange]);
   const idx = all.labels.map((l, i) => l >= from ? i : -1).filter(i => i >= 0);
   const labels = idx.map(i => all.labels[i]), vals = idx.map(i => all.vals[i]);
-  const first = vals[0] || 0, last = vals[vals.length - 1] || 0, ch = last - first;
+  const first = vals[0] || 0, last = vals[vals.length - 1] || 0, i0 = idx[0], aj = i => (all.adj[idx[i]] || 0) - (all.adj[i0] || 0);
   const rl = { "1w": "this week", "1m": "in the last month", "3m": "in 3 months", "6m": "in 6 months", "1y": "this year", all: `since ${all.start ? shortDate(all.start) : "the start"}` }[S.nwRange];
   S.nwHead = i => { if (!vals.length) { $("nwHead").innerHTML = ""; return; }
-    const v = i == null ? last : vals[i], c = v - first, when = i == null ? rl : `${shortDate(labels[0])} to ${shortDate(labels[i])}`;
-    $("nwHead").innerHTML = `<div><div class="v">${money(v)}</div></div><span class="${c >= 0 ? "pos" : "neg"} nwch" style="font-weight:600;align-self:center">${c >= 0 ? "▲" : "▼"} ${money(Math.abs(c))}${first > 0 ? ` (${(c / first * 100).toFixed(1)}%)` : ""} <span class="mute" style="font-weight:400">${when}</span></span>`; };
+    const k = i == null ? vals.length - 1 : i, v = vals[k], c = v - first - aj(k), when = i == null ? rl : `${shortDate(labels[0])} to ${shortDate(labels[i])}`;
+    // accounts that joined in this stretch are left out of the change, and named so the step on the line makes sense
+    const js = labels.length ? nwJoinsIn(all, labels[0], labels[k]) : [], jt = js.reduce((t, e) => t + e.amount, 0);
+    const jn = js.length === 1 ? `${esc(js[0].name)}, added ${shortDate(js[0].date)}` : `${js.reduce((t, e) => t + (e.n || 1), 0)} accounts added since ${shortDate(labels[0])}`;
+    $("nwHead").innerHTML = `<div><div class="v">${money(v)}</div></div><span class="${c >= 0 ? "pos" : "neg"} nwch" style="font-weight:600;align-self:center">${c >= 0 ? "▲" : "▼"} ${money(Math.abs(c))}${first > 0 && !js.length ? ` (${(c / first * 100).toFixed(1)}%)` : ""} <span class="mute" style="font-weight:400">${when}</span></span>`
+      + (js.length ? `<div class="mute nwjoin" style="flex-basis:100%;font-size:12.5px">Not counting ${money(Math.abs(jt))} from ${jn}</div>` : ""); };
   S.nwHead(null);
   const invTotal = S.accts.filter(a => a.type === "investment").reduce((s, a) => s + Number(a.current_balance || 0), 0);
   const evs = all.events || [], evAt = Object.fromEntries(evs.map(e => [e.date, e]));
@@ -2612,7 +2635,7 @@ function drawNetWorth() {
   chart("cNet", { type: "line", data: { labels: labels.map(shortDate), datasets: [{ label: "Net worth", data: vals, borderColor: nwLine, fill: S.nwFit ? "start" : "origin", backgroundColor: NC.fill,
       pointRadius: mark, pointBackgroundColor: themeVar("--card") || "#fff", pointBorderColor: nwLine, pointBorderWidth: 2, pointHoverRadius: 5, pointHoverBackgroundColor: nwLine, tension: labels.length > 200 ? 0 : .25, borderWidth: labels.length > 200 ? 2 : 2.5 }] },
     options: { interaction: { mode: "index", intersect: false },
-      plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { label: c => money(c.raw), footer: i => { const e = evAt[labels[i[0].dataIndex]], d = i[0].raw - first;
+      plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { label: c => money(c.raw), footer: i => { const e = evAt[labels[i[0].dataIndex]], d = i[0].raw - first - aj(i[0].dataIndex);
           return [e ? `${e.name} added here: ${e.amount >= 0 ? "+" : "−"}${money(Math.abs(e.amount))}` : "", i[0].dataIndex ? `${d >= 0 ? "+" : "−"}${money(Math.abs(d))} since ${shortDate(labels[0])}` : ""].filter(Boolean); } } } },
       scales: { x: { ticks: { maxTicksLimit: 7 } }, y: { beginAtZero: !S.nwFit, ticks: { callback: moneyTick } } },
       onClick: (e, els) => { if (tapGuard("nw", e)) netWorthBreakdown(); } } });
@@ -3366,7 +3389,7 @@ function recapData(m) {
   const biggest = monthTx(m).filter(t => t._k === "spend" && !["RENT_AND_UTILITIES", "LOAN_PAYMENTS"].includes(eff(t)) && !bills.has(tname(t).toLowerCase()))
     .sort((a, b) => b.amount - a.amount)[0] || null;
   let nw = null; try { const s2 = nwSeries(false), i0 = s2.labels.findIndex(d => d >= m + "-01"), i1 = s2.labels.map(d => d <= endOfMonth(m)).lastIndexOf(true);
-    if (i0 > 0 && i1 >= i0 && s2.labels[i0 - 1] >= s2.start) nw = s2.vals[i1] - s2.vals[i0 - 1]; } catch (e) {}
+    if (i0 > 0 && i1 >= i0 && s2.labels[i0 - 1] >= s2.start) nw = nwDelta(s2, i0 - 1, i1); } catch (e) {}
   return { m, st, avgSp, ups, downs, bud, within, biggest, nw, rate: st.inc > 0 ? st.net / st.inc : null };
 }
 function renderRecap() {
@@ -4228,7 +4251,9 @@ const manualAssets = () => manualAll().filter(x => !isDebtKind(x.kind));
 const manualDebts = () => manualAll().filter(x => isDebtKind(x.kind));
 /** "Cash & debt" counts cash and debts; a home, a car or a retirement account counts only in the total. */
 const manualInCash = x => x.kind === "cash" || isDebtKind(x.kind);
-/** A manual item's value on a day: the latest value saved on or before it; before the first one, the first one (held flat, like an account without history). */
+/** The first day a manual item has a value: its first saved value, else the day it was added. */
+const manualFirst = x => { const h = manualHist()[x.id]; return h && h.length ? h[0].d : String(x.created_at || todayISO()).slice(0, 10); };
+/** A manual item's value on a day: the latest value saved on or before it; $0 before it was added. */
 function manualHist() {
   if (S._mh && S._mh.v === S._ver && S._mh.n === (S.manualVals || []).length) return S._mh.r;
   const r = {}; (S.manualVals || []).forEach(v => (r[v.account_id] = r[v.account_id] || []).push({ d: v.day, v: Number(v.value) || 0 }));
@@ -4236,6 +4261,7 @@ function manualHist() {
   S._mh = { v: S._ver, n: (S.manualVals || []).length, r }; return r;
 }
 function manualOn(x, d) {
+  if (d < manualFirst(x)) return 0;
   const h = manualHist()[x.id]; if (!h || !h.length || d >= todayISO()) return Number(x.value) || 0;
   let v = h[0].v; for (const p of h) { if (p.d <= d) v = p.v; else break; } return v;
 }
@@ -4306,6 +4332,8 @@ async function loadInvHistory(force) {
   if (!invAccts().length || S._invLoading) return;
   const c = store.get("hr_invhist"), uid = S.user && S.user.id;
   if (!force && c && c.uid === uid && c.day === todayISO() && Date.now() - Date.parse(c.at) < 6 * 3600e3) { S.invHist = c; return; }
+  // until the fresh copy arrives, use the last one, so charts don't briefly drop investments before their recorded balances
+  if (!S.invHist && c && c.uid === uid) S.invHist = c;
   S._invLoading = true;
   try {
     const { data: { session } } = await db.auth.getSession(); if (!session) return;
@@ -4331,8 +4359,12 @@ function invSeries(a) {
   for (let x = dnum(start); x <= dnum(today); x++) { const d = dstr(x); if (map.has(d)) last = map.get(d); days.push(d); vals.push(last); }
   return { days, vals, start, h, recFrom, manualFrom: manual.length ? manual[0].day : null, opened: !!(h && h.rebuilt && h.opened && !manual.length) };
 }
-/** Value on a day: before an account's history starts it's $0 if it opened then, otherwise its earliest known value. */
-const valOn = (s, d) => d < s.start ? (s.opened ? 0 : s.vals[0]) : s.vals[Math.min(dnum(d) - dnum(s.start), s.vals.length - 1)];
+/** Value on a day: $0 before the account's history starts. Headroom doesn't know what it held then, so it isn't guessed;
+ *  totals step up on the day it joins, and changes over a range leave that step out (see invJoins). */
+const valOn = (s, d) => d < s.start ? 0 : s.vals[Math.min(dnum(d) - dnum(s.start), s.vals.length - 1)];
+/** Accounts whose history starts after the total's does: the day each joins and its value then. */
+const invJoins = (ser, start) => ser.filter(s => s.start > start).map(s => ({ d: s.start, v: valOn(s, s.start), name: invName(s.a) })).filter(j => Math.abs(j.v) >= 1);
+const joinSum = (js, from, to) => (js || []).filter(j => j.d > from && j.d <= to).reduce((t, j) => t + j.v, 0);
 function invData() {
   const key = [S._ver, (S.invHist || {}).at, (S.invVals || []).length, S.snaps.length, S.accts.length].join("|");
   if (S._invD && S._invD.key === key) return S._invD;
@@ -4342,7 +4374,7 @@ function invData() {
   const start = known.length ? known[known.length - 1] : (ser.filter(s => s.days.length > 1).map(s => s.start).sort()[0] || today);
   const days = [], vals = [];
   for (let x = dnum(start); x <= dnum(today); x++) { const d = dstr(x); days.push(d); vals.push(ser.reduce((t, s) => t + valOn(s, d), 0)); }
-  return S._invD = { key, ser, days, vals, start };
+  return S._invD = { key, ser, days, vals, start, joins: invJoins(ser, start) };
 }
 /** Money that came in from outside, dividends and fees after `from`, plus a "money in" line for the chart. */
 function invFlows(ser, from, days) {
@@ -4425,13 +4457,15 @@ function renderInvest() {
 const invFrom = (r, start) => { const f = dstr(dnum(todayISO()) - INV_RANGES[r]); return f < start ? start : f; };
 /** The big number, change and chart for a set of series; used by the tab (all accounts) and an account's sheet. */
 function drawInvPanel(o) {
-  const { days: allDays, vals: allVals, start, ser, range, ids } = o, hist = dnum(todayISO()) - dnum(start);
+  const { days: allDays, vals: allVals, start, ser, range, ids, joins } = o, hist = dnum(todayISO()) - dnum(start);
   document.querySelectorAll(`#${ids.range} [data-r]`).forEach(b => { b.disabled = b.dataset.r !== "all" && INV_RANGES[b.dataset.r] > hist + 5; });
   const r = range !== "all" && INV_RANGES[range] > hist + 5 ? "all" : range;
   document.querySelectorAll(`#${ids.range} [data-r]`).forEach(b => b.classList.toggle("on", b.dataset.r === r));
   const from = invFrom(r, start), i0 = Math.max(0, allDays.indexOf(from)), days = allDays.slice(i0), vals = allVals.slice(i0);
   const F = invFlows(ser, from, days), first = vals[0] || 0, last = vals[vals.length - 1] || 0, rl = r === "all" ? `since ${monShort(start)}` : `in ${INV_RL[r]}`;
-  const head = i => { const v = i == null ? last : vals[i], c = v - first;
+  // an account joining partway (no history before) isn't growth, so its value then is left out of the change
+  const jAt = i => days.length ? joinSum(joins, days[0], days[i]) : 0, jAll = jAt(days.length - 1);
+  const head = i => { const v = i == null ? last : vals[i], c = v - first - jAt(i == null ? days.length - 1 : i);
     $(ids.val).textContent = money(v);
     $(ids.ch).innerHTML = days.length > 1 ? `<span class="${c >= 0 ? "pos" : "neg"}">${c >= 0 ? "▲" : "▼"} ${money(Math.abs(c))}</span> <span class="mute">${i == null ? rl : esc(shortDate(days[i]))}</span>` : ""; };
   head(null); S[ids.hook] = head;
@@ -4444,7 +4478,7 @@ function drawInvPanel(o) {
       scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 5, maxRotation: 0 } }, y: { ticks: { callback: moneyTick, maxTicksLimit: 4 } } } } });
   $(ids.key).innerHTML = showIn ? `<span class="ivdash"></span>money in` : "";
   // where the change came from
-  const change = last - first, market = change - F.put - F.div + F.fee;
+  const change = last - first - jAll, market = change - F.put - F.div + F.fee;
   const tile = (l, v, cls) => `<div><span class="mute">${l}</span><b class="${cls || ""}">${v}</b></div>`;
   $(ids.grid).innerHTML = days.length < 2 ? "" : F.known
     ? tile(F.put < 0 ? "You took out" : "You put in", money(Math.abs(F.put))) + tile("Market " + (market >= 0 ? "added" : "took"), (market >= 0 ? "+" : "−") + money(Math.abs(market)), market >= 0 ? "pos" : "neg")
@@ -4455,7 +4489,7 @@ function drawInvPanel(o) {
 function drawInvChart() {
   if (!invAccts().length) return;
   const D = invData();
-  drawInvPanel({ days: D.days, vals: D.vals, start: D.start, ser: D.ser, range: S.invRange, ids: { range: "ivRange", val: "ivVal", ch: "ivCh", canvas: "cInv", key: "ivKey", grid: "ivGrid", hook: "invHead" } });
+  drawInvPanel({ days: D.days, vals: D.vals, start: D.start, ser: D.ser, joins: D.joins, range: S.invRange, ids: { range: "ivRange", val: "ivVal", ch: "ivCh", canvas: "cInv", key: "ivKey", grid: "ivGrid", hook: "invHead" } });
 }
 document.querySelectorAll("#ivRange [data-r]").forEach(b => b.onclick = () => { if (b.disabled) return; S.invRange = b.dataset.r; store.set("hr_inv_range", S.invRange); renderInvest(); });
 
@@ -4819,7 +4853,7 @@ function renderGI() {
   let iHTML = "";
   if (inv.length) {
     const total = inv.reduce((s, a) => s + Number(a.current_balance || 0), 0), D = invData(), n = D.vals.length;
-    const i0 = Math.max(0, n - 31), ch = n > 1 ? D.vals[n - 1] - D.vals[i0] : 0, days = n - 1 - i0;
+    const i0 = Math.max(0, n - 31), ch = n > 1 ? D.vals[n - 1] - D.vals[i0] - joinSum(D.joins, D.days[i0], D.days[n - 1]) : 0, days = n - 1 - i0;
     const sub = days >= 7 ? `<span class="${ch < 0 ? "neg" : "pos"}">${ch < 0 ? "−" : "+"}${money(Math.abs(ch))}</span> in ${days >= 28 ? "the last month" : days + " days"}` : `${inv.length} account${inv.length === 1 ? "" : "s"}`;
     iHTML = `<div class="girow giinv" data-gt="invest"><span class="ic">${svgI("inv")}</span><span class="gt"><b>Investments</b><span class="mute">${sub}</span></span>
       ${n > 2 ? sparkSVG(D.vals.slice(i0)) : ""}<span class="gv">${money(total)}</span></div>
