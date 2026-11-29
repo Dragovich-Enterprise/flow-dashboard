@@ -373,13 +373,10 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
 #p-overview.simple:not(.hs-insights) #insights>.isc{flex:1 1 100%}
 #p-overview.simple:not(.hs-insights) #insCount{display:none}
 @media (min-width:761px){#p-overview.simple{max-width:760px;margin-left:auto;margin-right:auto}}
-.spendcard[hidden],.billscard[hidden]{display:none!important}
-.spendcard{position:relative;cursor:pointer;padding:14px 16px}
-.spendcard .lt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-right:18px}.spendcard .lt b{font-size:22px;letter-spacing:-.02em}
-.spendcard .ls{font-size:13.5px;color:var(--mute);margin-top:2px;padding-right:18px}.spendcard .ls b{color:var(--text);font-weight:600}
-.spendcard .go{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:20px}
-.sbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:9px 18px 6px 0}.sbar i{display:block;height:100%;border-radius:99px;background:var(--accent)}.sbar.over i{background:#DC2626}
-.billscard h2{margin-bottom:6px}.billscard .seeall{display:block;width:100%;margin-top:8px;padding:10px 0 2px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--accent-d);font-weight:600;font-size:14px;text-align:center}
+.billscard[hidden]{display:none!important}
+#p-overview.simple:not(.hs-charts) #swipeDots button:nth-child(n+3){display:none}
+#paceCats{margin-top:10px}
+.billscard h2{margin-bottom:6px}.seeall{display:block;width:100%;margin-top:8px;padding:10px 0 2px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--accent-d);font-weight:600;font-size:14px;text-align:center}
 .hmcard{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px}.hmcard .t{font-weight:600}.hmcard .d{font-size:13px;color:var(--mute);margin-top:2px}
 .scat{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}.scat:first-of-type{border-top:0}
 .scat .bar{grid-column:2/4;height:5px;border-radius:99px;background:var(--line);overflow:hidden}.scat .bar i{display:block;height:100%;border-radius:99px}
@@ -811,9 +808,7 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
     <div class="card recapcard" id="recapCard" hidden></div>
     <div class="card setupcard" id="homeSetup" hidden></div>
     <div class="card setupcard histcard" id="histCard" hidden></div>
-    <div class="card spendcard simponly" id="spendCard" hidden></div>
-    <div class="card billscard simponly" id="billsCard" hidden></div>
-    <div id="mobTop" data-hs="accounts"><div class="swipe" id="swipe"></div><div class="dots" id="swipeDots"></div><div class="card acsum" id="acSum"></div></div>
+    <div id="mobTop"><div class="swipe" id="swipe"></div><div class="dots" id="swipeDots"></div><div class="card acsum" id="acSum" data-hs="accounts"></div></div>
     <div class="inswrap" id="insWrap"><div class="insh"><h2>Insights <span class="inscount" id="insCount"></span></h2><button class="insall" id="insAll" hidden>See all</button></div><div class="insrow" id="insights"></div></div>
     <div class="card savcard" id="savCard" data-hs="savings" hidden></div>
     <div class="card gicard" id="giCard" data-hs="goals" hidden></div>
@@ -825,8 +820,8 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
       <div class="card tap kpi" id="cardFlow"><div class="mute">Cash flow</div><div class="big" id="kFlow"><span class="sk">&nbsp;</span></div><div class="sub" id="kRate"></div></div>
       <div class="card tap kpi" id="cardNet"><div class="mute">Net worth</div><div class="big" id="kNet"><span class="sk">&nbsp;</span></div><div class="sub" id="kNetSub"></div></div>
     </div>
-    <div class="two" data-hs="charts">
-      <div class="card"><h2 id="paceTitle">Spend pace</h2><div class="hero mobonly" id="paceHero"></div><div class="hl" id="paceHead"></div><div class="chartbox"><canvas id="cPace"></canvas></div><div class="cfoot mobonly" id="paceFoot" hidden></div></div>
+    <div class="two">
+      <div class="card"><h2 id="paceTitle">Spend pace</h2><div class="hero mobonly" id="paceHero"></div><div class="hl" id="paceHead"></div><div class="chartbox"><canvas id="cPace"></canvas></div><div class="cfoot mobonly" id="paceFoot" hidden></div><button class="seeall simponly" id="paceCats">See where it went</button></div>
       <div class="card">
         <h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">Net worth
           <span class="seg"><button data-nw="total" class="on">Total</button><button data-nw="cash">Cash &amp; debt</button></span></h2>
@@ -836,6 +831,7 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
           <div class="seg" id="nwY" title="How tall the line's swings look"><button data-y="fit">Zoom in</button><button data-y="zero">From $0</button></div></div>
         <div class="chartbox"><canvas id="cNet"></canvas></div></div>
     </div>
+    <div class="card billscard simponly" id="billsCard" hidden></div>
     <div class="card upcard" id="upCard" data-hs="week">
       <div class="seg uptabs" id="upTabs" role="tablist"><button data-u="up" class="on" role="tab">Coming up</button><button data-u="mer" role="tab">Top merchants</button></div>
       <div class="upanes">
@@ -848,9 +844,9 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
       <div class="card"><h2>Recurring charges</h2><div id="recurring"></div></div>
     </div>
     <div class="two" data-hs="charts">
-      <div class="card"><h2>Spending by category <span class="hint">&mdash; vs. the same point last period</span></h2>
+      <div class="card" data-hs="charts"><h2>Spending by category <span class="hint">&mdash; vs. the same point last period</span></h2>
         <div class="donutwrap"><div class="chartbox donut"><canvas id="cDonut"></canvas></div><div id="catBreak"></div></div></div>
-      <div class="card"><h2>Income vs. spending</h2><div class="hero mobonly" id="trendHero"></div><div class="chartbox"><canvas id="cTrend"></canvas></div><div class="tsel" id="trendSel"></div></div>
+      <div class="card" data-hs="charts"><h2>Income vs. spending</h2><div class="hero mobonly" id="trendHero"></div><div class="chartbox"><canvas id="cTrend"></canvas></div><div class="tsel" id="trendSel"></div></div>
     </div>
     <div class="card hmcard simponly" id="homeMore"></div>
   </div>
@@ -1032,7 +1028,7 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
         <div class="seg" id="themeSeg"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div></div>
       <div class="optrow"><div><div class="t">Hide amounts</div><div class="d">Shows $••• instead of numbers, for using Headroom in public. Also in the More menu.</div></div>
         <label class="sw"><input type="checkbox" id="hideAmt"><span></span></label></div>
-      <div class="optrow"><div><div class="t">Home screen</div><div class="d">Simple shows what's left to spend, your spending, the next bills and one insight. Full shows everything. <a class="link" id="homeEditSet">Choose what's on it</a></div></div>
+      <div class="optrow"><div><div class="t">Home screen</div><div class="d">Simple shows what's left to spend, your spending and net worth charts, the next bills and one insight. Full shows everything. <a class="link" id="homeEditSet">Choose what's on it</a></div></div>
         <div class="seg" id="homeSeg"><button data-hm="simple">Simple</button><button data-hm="full">Full</button></div></div>
     </div>
     </section>
@@ -1375,7 +1371,7 @@ function go(t) {
   S.tab = t;
   $("pTitle").textContent = TITLES[t] || "";
   $("app").classList.toggle("titled", !!TITLES[t]);
-  $("app").classList.toggle("norange", NO_RANGE.includes(t) || (t === "overview" && S.loaded && homeLayout().mode === "simple"));
+  $("app").classList.toggle("norange", NO_RANGE.includes(t));
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.t === t));
   document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === "p-" + t));
   const inMore = MORE.some(m => m[0] === t);
@@ -3545,7 +3541,7 @@ const HOME_PARTS = [
   ["ai", "✨", "AI review", "A short read on your month from Ask Headroom"],
   ["week", "📅", "Week ahead and top stores", "The 7-day bill strip and where your money goes"],
   ["forecast", "🔁", "Cash forecast and repeat charges", "Your balance for the next 30 days and every subscription"],
-  ["charts", "📊", "Charts", "Spending pace, net worth, categories, income vs. spending"]];
+  ["charts", "📊", "More charts", "Spending by category, and income vs. spending by month"]];
 /** Saved per person in app_settings. No row means a new person: they start on the simple Home.
  *  People who had Headroom before the simple Home were given a "full" row when it went live, so their Home didn't change. */
 function homeLayout() {
@@ -3562,13 +3558,15 @@ function renderSimpleHome() {
   pane.classList.toggle("simple", simple);
   store.set("hr_home", H.mode); // so the next open starts in the right layout before the data arrives
   pane.classList.toggle("hs-insights", simple && H.add.includes("insights"));
+  HOME_PARTS.forEach(([k]) => pane.classList.toggle("hs-" + k, simple && H.add.includes(k)));
   pane.querySelectorAll("[data-hs]").forEach(el => el.classList.toggle("hs-on", H.add.includes(el.dataset.hs)));
-  if (S.tab === "overview") $("app").classList.toggle("norange", simple);
+  // on a phone the four charts swipe; with More charts off only the first two (spend pace, net worth) are there
+  if (simple && !H.add.includes("charts") && MQ.matches && (store.get("hr_slide") || 0) > 1) { store.set("hr_slide", 0); slideTo(0, false); }
   document.querySelectorAll("#homeSeg button").forEach(b => b.classList.toggle("on", b.dataset.hm === H.mode));
   if (!simple) return;
-  renderSpendCard(); renderBillsCard();
+  renderBillsCard(); $("paceCats").onclick = openSpending;
   const left = HOME_PARTS.filter(p => !H.add.includes(p[0]));
-  $("homeMore").innerHTML = `<div><div class="t">${left.length ? "Want more on Home?" : "Everything is on your Home"}</div><div class="d">${left.length ? "Add charts, savings, goals and more. They're also a tap away in the tabs below." : "You can take parts off, or switch to the full Home."}</div></div><button class="mini" id="hmEdit">Customize</button>`;
+  $("homeMore").innerHTML = `<div><div class="t">${left.length ? "Want more on Home?" : "Everything is on your Home"}</div><div class="d">${left.length ? "Add balances, savings, goals and more. They're also a tap away in the tabs below." : "You can take parts off, or switch to the full Home."}</div></div><button class="mini" id="hmEdit">Customize</button>`;
   $("hmEdit").onclick = openHomeEdit;
 }
 /** One spending line: what's gone out this month, against what you have to spend, with last month for scale. */
@@ -3578,16 +3576,6 @@ function spendFacts() {
   const last = S.months.includes(pm) ? netSpend(txIn({ from: pm + "-01", to: dstr(Math.min(dnum(endOfMonth(pm)), dnum(pm + "-01") + day - 1)) })) : null;
   const cap = !L ? null : L.mode === "budget" ? L.budget : Math.max(0, L.spent + L.left);
   return { cur, spent, last, cap, mode: L && L.mode };
-}
-function renderSpendCard() {
-  const el = $("spendCard"); el.hidden = !S.tx.length; if (el.hidden) return;
-  const F = spendFacts(), name = monthLong(F.cur).split(" ")[0], over = F.cap != null && F.spent > F.cap;
-  const pct = F.cap ? Math.min(100, Math.round(F.spent / F.cap * 100)) : 0, d = F.last != null ? F.spent - F.last : null;
-  const vs = d == null || !F.last ? "" : Math.abs(d) < Math.max(10, F.last * .02) ? "about the same as last month by now" : `${money(Math.abs(d))} ${d > 0 ? "more" : "less"} than last month by now`;
-  el.innerHTML = `<div class="lt"><span class="mute">Spent in ${esc(name)}</span><b>${money(F.spent)}</b></div>
-    ${F.cap ? `<div class="sbar ${over ? "over" : ""}" role="img" aria-label="${pct}% used"><i style="width:${pct}%"></i></div>` : ""}
-    <div class="ls">${F.cap ? `${over ? `<b class="neg">${money(F.spent - F.cap)} over</b> ` : ""}of <b>${money(F.cap)}</b> ${F.mode === "budget" ? "in your budget" : "you have to spend"}${vs ? " · " : ""}` : ""}${vs}${!F.cap && !vs ? "Tap to see where it went" : ""}</div><span class="go">›</span>`;
-  el.onclick = openSpending;
 }
 /** Where this month's money went, by category, with a way into every charge and the Trends page. */
 function openSpending() {
@@ -3627,7 +3615,7 @@ function openHomeEdit() {
   const H = homeLayout();
   openModal("Your Home", "Changes save right away", `
     <div class="seg" id="hmMode" style="margin-bottom:12px"><button data-hm="simple" class="${H.mode === "simple" ? "on" : ""}">Simple</button><button data-hm="full" class="${H.mode === "full" ? "on" : ""}">Full</button></div>
-    ${H.mode === "simple" ? `<div class="mute" style="margin-bottom:6px">Always on Home: what's left to spend, your spending, the next bills and one insight. Add more:</div>
+    ${H.mode === "simple" ? `<div class="mute" style="margin-bottom:6px">Always on Home: what's left to spend, your spending and net worth charts, the next bills and one insight. Add more:</div>
     <div class="hmopts">${HOME_PARTS.map(([k, ic, t, d]) => `<div class="optrow"><div><div class="t">${ic} ${esc(t)}</div><div class="d">${esc(d)}</div></div>
       <label class="sw"><input type="checkbox" data-hp="${k}" ${H.add.includes(k) ? "checked" : ""}><span></span></label></div>`).join("")}</div>`
       : `<div class="mute">Full shows everything on one page: balances, insights, savings, goals, charts, bills and forecasts.</div>`}`);
