@@ -332,7 +332,7 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
 .ivchart{height:190px;margin-top:10px}.ivfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}.ivkey{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
 .ivdash{display:inline-block;width:18px;border-top:2px dashed var(--line2)}
 .ivgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}.ivgrid:empty{display:none}.ivgrid div{background:var(--soft);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}
-.ivgrid .mute{font-size:12px}.ivgrid b{font-size:16px;margin-top:1px}
+.ivgrid .mute{font-size:12px}.ivgrid b{font-size:16px;margin-top:1px}.acgrid b+.mute{margin-top:1px}
 @media (min-width:900px){#ivGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .iarow{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line)}.iarow:first-child{border-top:0;padding-top:2px}.iarow>b{min-width:70px;text-align:right;font-variant-numeric:tabular-nums}
 .ian{flex:1;min-width:0;display:flex;flex-direction:column}.ian span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ian .mute{font-size:12.5px}
@@ -2414,6 +2414,7 @@ const HERO_SCRUB = {
   cNet: i => S.nwHead && S.nwHead(i),
   cInv: i => S.invHead && S.invHead(i),
   cInvA: i => S.iaHead && S.iaHead(i),
+  cAcct: i => S.acHead && S.acHead(i),
   cTrend: i => { if (i == null || !S.trendMs || S.trendMs[i] === S.trendSel) return; S.trendSel = S.trendMs[i]; drawTrendSel(); },
   cStack: i => { const c = S.trCtx; if (i == null || !c || c.ms[i] === S.trSel) return; S.trSel = c.ms[i];
     const ch = S.charts.cStack; ch.data.datasets.forEach(ds => { if (ds.type === "line") return; const k = c.g.keys.find(x => c.g.name(x) === ds.label), col = c.g.col[k];
@@ -3972,20 +3973,78 @@ $("csvBtn").onclick = () => {
 };
 
 // ---------- accounts ----------
+/** One account's balance at the end of each day. Accounts with real activity are worked back from today's balance by undoing
+ *  each day's transactions (the same way the Net worth chart is built), back to the first one the bank shared. Accounts with
+ *  only a few transactions use the balance Headroom records each day. Investments have their own view (openInvAcct). */
+function acctSeries(a) {
+  const id = a.account_id, today = todayISO(), owed = ["credit", "loan"].includes(a.type), now = Number(a.current_balance || 0);
+  // what the bank sent: no transactions you added, and no split parts (the original charge still holds the full amount)
+  const tx = S.tx.filter(t => t.account_id === id && !t.manual && !t.split_of && !String(t.transaction_id).startsWith("csv-"));
+  if (tx.length >= 10) {
+    const byDay = {}; let first = today;
+    tx.forEach(t => { byDay[t.date] = (byDay[t.date] || 0) + Number(t.amount || 0); if (t.date < first) first = t.date; });
+    const days = [], vals = []; let v = now;
+    // money out is a positive amount: it took cash out of checking, and added to what you owe on a card
+    for (let d = dnum(today); d >= dnum(first); d--) { const k = dstr(d); days.push(k); vals.push(v); v += (owed ? -1 : 1) * (byDay[k] || 0); }
+    days.reverse(); vals.reverse();
+    return { days, vals, start: first, owed, how: "walked" };
+  }
+  const snaps = S.snaps.filter(s => s.account_id === id), map = new Map(snaps.map(s => [s.snap_date, Number(s.current_balance || 0)]));
+  map.set(today, now);
+  const start = [...map.keys()].sort()[0], days = [], vals = []; let last = map.get(start);
+  for (let x = dnum(start); x <= dnum(today); x++) { const d = dstr(x); if (map.has(d)) last = map.get(d); days.push(d); vals.push(last); }
+  return { days, vals, start, owed, how: "recorded" };
+}
+const AC_RANGES = { "1m": 30, "3m": 91, "6m": 182, "1y": 365, all: 1e5 }, AC_RL = { "1m": "in the last month", "3m": "in 3 months", "6m": "in 6 months", "1y": "this year" };
+S.acRange = store.get("hr_ac_range") || "3m";
+function drawAcctChart(a) {
+  const s = acctSeries(a), hist = dnum(todayISO()) - dnum(s.start);
+  if (s.days.length < 2) { $("acHist").innerHTML = `<p class="mute ivsrc">Headroom saves this balance every day, so a chart of it fills in from here.</p>`; return; }
+  document.querySelectorAll("#acRange [data-r]").forEach(b => { const tooLong = b.dataset.r !== "all" && AC_RANGES[b.dataset.r] > hist + 5; b.disabled = tooLong; });
+  const r = S.acRange !== "all" && AC_RANGES[S.acRange] > hist + 5 ? "all" : S.acRange;
+  document.querySelectorAll("#acRange [data-r]").forEach(b => b.classList.toggle("on", b.dataset.r === r));
+  const f = dstr(dnum(todayISO()) - AC_RANGES[r]), from = f < s.start ? s.start : f, i0 = Math.max(0, s.days.indexOf(from));
+  const days = s.days.slice(i0), vals = s.vals.slice(i0), first = vals[0], last = vals[vals.length - 1];
+  const rl = r === "all" ? `since ${shortDate(s.start)}` : AC_RL[r], good = c => s.owed ? c <= 0 : c >= 0;
+  S.acHead = i => { const v = i == null ? last : vals[i], c = v - first;
+    $("acVal").textContent = money(v) + (s.owed ? " owed" : "");
+    $("acCh").innerHTML = `<span class="${good(c) ? "pos" : "neg"}">${c >= 0 ? "▲" : "▼"} ${money(Math.abs(c))}</span> <span class="mute">${i == null ? rl : esc(shortDate(days[i]))}</span>`; };
+  S.acHead(null);
+  const line = isDark() ? "#2DD4BF" : "#0D9488", long = days.length > 120;
+  const lab = d => long ? new Date(d + "T12:00:00").toLocaleString("en-US", { month: "short" }) + " '" + d.slice(2, 4) : shortDate(d);
+  chart("cAcct", { type: "line", data: { labels: days.map(lab), datasets: [{ label: s.owed ? "Owed" : "Balance", data: vals.map(v => Math.round(v * 100) / 100),
+      borderColor: line, backgroundColor: fadeHex(line, .1), fill: "start", borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBackgroundColor: line, tension: long ? 0 : .2, stepped: false }] },
+    options: { interaction: { mode: "index", intersect: false },
+      plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { title: i => shortDate(days[i[0].dataIndex]), label: c => money2(c.raw) + (s.owed ? " owed" : "") } } },
+      scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 5, maxRotation: 0 } }, y: { ticks: { callback: moneyTick, maxTicksLimit: 4 } } } } });
+  // the lowest and highest point in the range, so you can see how close checking got to zero, or how high a card ran
+  let lo = 0, hi = 0; vals.forEach((v, i) => { if (v < vals[lo]) lo = i; if (v > vals[hi]) hi = i; });
+  const tile = (l, i) => `<div><span class="mute">${l}</span><b>${money(vals[i])}</b><span class="mute">${esc(shortDate(days[i]))}</span></div>`;
+  $("acGrid").innerHTML = tile(s.owed ? "Least owed" : "Lowest", lo) + tile(s.owed ? "Most owed" : "Highest", hi);
+  $("acSrc").textContent = s.how === "walked"
+    ? `Worked back from today's balance using this account's transactions, which your bank shared back to ${shortDate(s.start)}.`
+    : `Recorded each day since ${shortDate(s.start)}.`;
+}
 function acctDetail(id) {
   if (String(id).startsWith("man:")) { const x = manualAll().find(y => "man:" + y.id === id); if (x) { closeModal(); editManual(x); } return; }
   const a = S.accts.find(x => x.account_id === id); if (!a) return;
-  const snaps = S.snaps.filter(s => s.account_id === id).sort((x, y) => x.snap_date < y.snap_date ? -1 : 1);
-  const hist = snaps.length > 1 ? `<table style="margin-bottom:14px"><tr><th>Date</th><th class="num">Balance</th></tr>
-    ${snaps.slice(-10).reverse().map(s => `<tr><td class="mute">${esc(shortDate(s.snap_date))}</td><td class="num">${money2(Number(s.current_balance || 0))}</td></tr>`).join("")}</table>` : "";
+  if (a.type === "investment") return openInvAcct(id); // its own view already charts value over time
   S.drill = null;
   const rows = S.tx.filter(t => t.account_id === id).slice(0, 40);
   openModal(a.nickname || a.name, (a.mask ? "••" + a.mask + " · " : "") + (SUB[a.subtype] || a.subtype || a.type), `
+    <div id="acHist"><div class="ivtop"><div class="ivv" id="acVal"></div><div class="ivch" id="acCh"></div></div>
+      <div class="chartbox ivchart"><canvas id="cAcct"></canvas></div>
+      <div class="ivfoot"><div class="seg" id="acRange"><button data-r="1m">1M</button><button data-r="3m">3M</button><button data-r="6m">6M</button><button data-r="1y">1Y</button><button data-r="all">All</button></div></div>
+      <div class="ivgrid acgrid" id="acGrid"></div>
+      <p class="mute ivsrc" id="acSrc"></p></div>
+    <div style="margin-top:14px"></div>
     <div class="rowline"><span class="mute">Balance now</span><b>${money2(Number(a.current_balance || 0))}</b></div>
     ${a.available_balance != null ? `<div class="rowline"><span class="mute">Available</span><span>${money2(Number(a.available_balance))}</span></div>` : ""}
-    <div style="margin-bottom:14px"></div>${hist}
+    <div style="margin-bottom:14px"></div>
     <h2>Recent transactions</h2>
     ${rows.length ? `<div class="txlist">${rows.map(t => txRowHTML(t, { date: true })).join("")}</div>` : `<div class="mute">No transactions for this account.</div>`}`);
+  drawAcctChart(a);
+  document.querySelectorAll("#acRange [data-r]").forEach(b => b.onclick = () => { if (b.disabled) return; S.acRange = b.dataset.r; store.set("hr_ac_range", S.acRange); drawAcctChart(a); });
   bindRows($("mBody"));
 }
 function renderAccts() {
