@@ -377,7 +377,9 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
 #p-overview.simple:not(.hs-charts) #swipeDots button:nth-child(n+3){display:none}
 #paceCats{margin-top:10px}
 .billscard h2{margin-bottom:6px}.seeall{display:block;width:100%;margin-top:8px;padding:10px 0 2px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--accent-d);font-weight:600;font-size:14px;text-align:center}
-.hmcard{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px}.hmcard .t{font-weight:600}.hmcard .d{font-size:13px;color:var(--mute);margin-top:2px}
+.hmcard{padding:12px 16px}.hmcard .hmtop{display:flex;justify-content:space-between;align-items:center;gap:12px}.hmcard .t{font-weight:600}.hmcard .d{font-size:13px;color:var(--mute);margin-top:2px}
+.hmchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.hmchips .chip{border:1px solid var(--line2);background:var(--card);color:var(--text);cursor:pointer;padding:8px 12px;font-size:13.5px}.hmchips .plus{color:var(--accent-d);font-weight:700}
+.hsnew{animation:hsnew 1.6s var(--ease)}@keyframes hsnew{0%,40%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:var(--shadow)}}
 .scat{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}.scat:first-of-type{border-top:0}
 .scat .bar{grid-column:2/4;height:5px;border-radius:99px;background:var(--line);overflow:hidden}.scat .bar i{display:block;height:100%;border-radius:99px}
 .hmopts .optrow:first-child{border-top:0}
@@ -3566,8 +3568,23 @@ function renderSimpleHome() {
   if (!simple) return;
   renderBillsCard(); $("paceCats").onclick = openSpending;
   const left = HOME_PARTS.filter(p => !H.add.includes(p[0]));
-  $("homeMore").innerHTML = `<div><div class="t">${left.length ? "Want more on Home?" : "Everything is on your Home"}</div><div class="d">${left.length ? "Add balances, savings, goals and more. They're also a tap away in the tabs below." : "You can take parts off, or switch to the full Home."}</div></div><button class="mini" id="hmEdit">Customize</button>`;
+  // one tap adds a part; Edit Home takes parts off again or switches to the full Home
+  $("homeMore").innerHTML = `<div class="hmtop"><div><div class="t">${left.length ? "Add to your Home" : "Everything is on your Home"}</div><div class="d">${left.length ? "Tap one to put it on this page. Take it off any time with Edit Home." : "Take parts off, or switch to the full Home."}</div></div><button class="mini" id="hmEdit">Edit Home</button></div>
+    ${left.length ? `<div class="hmchips">${left.map(([k, ic, t]) => `<button class="chip" data-hadd="${k}"><span class="plus">+</span> ${ic} ${esc(t)}</button>`).join("")}</div>` : ""}`;
   $("hmEdit").onclick = openHomeEdit;
+  $("homeMore").querySelectorAll("[data-hadd]").forEach(b => b.onclick = () => addHomePart(b.dataset.hadd));
+}
+/** Put one part on the simple Home, show where it landed, and offer Undo. */
+async function addHomePart(k) {
+  const H = homeLayout(), part = HOME_PARTS.find(p => p[0] === k); if (!part || H.add.includes(k)) return;
+  await setHomeLayout({ mode: "simple", add: [...H.add, k] });
+  if (!homeLayout().add.includes(k)) return; // the save failed and was put back
+  requestAnimationFrame(() => {
+    if (k === "charts" && MQ.matches) { slideTo(2, true); $("swipe").scrollIntoView({ behavior: "smooth", block: "center" }); }
+    else { const el = [...$("p-overview").querySelectorAll(`[data-hs="${k}"]`)].find(e => e.offsetParent) || (k === "insights" ? $("insWrap") : null);
+      if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("hsnew"); setTimeout(() => el.classList.remove("hsnew"), 1600); } }
+  });
+  toast(`${part[2]} is on your Home`, false, { label: "Undo", fn: () => setHomeLayout({ mode: "simple", add: homeLayout().add.filter(x => x !== k) }) });
 }
 /** One spending line: what's gone out this month, against what you have to spend, with last month for scale. */
 function spendFacts() {
@@ -3613,9 +3630,9 @@ function renderBillsCard() {
 /** Choose what's on Home: the simple one with parts added back, or the full one. */
 function openHomeEdit() {
   const H = homeLayout();
-  openModal("Your Home", "Changes save right away", `
+  openModal("Edit Home", "Changes save right away", `
     <div class="seg" id="hmMode" style="margin-bottom:12px"><button data-hm="simple" class="${H.mode === "simple" ? "on" : ""}">Simple</button><button data-hm="full" class="${H.mode === "full" ? "on" : ""}">Full</button></div>
-    ${H.mode === "simple" ? `<div class="mute" style="margin-bottom:6px">Always on Home: what's left to spend, your spending and net worth charts, the next bills and one insight. Add more:</div>
+    ${H.mode === "simple" ? `<div class="mute" style="margin-bottom:6px">Always on Home: what's left to spend, your spending and net worth charts, the next bills and one insight. Switch on anything else you want here:</div>
     <div class="hmopts">${HOME_PARTS.map(([k, ic, t, d]) => `<div class="optrow"><div><div class="t">${ic} ${esc(t)}</div><div class="d">${esc(d)}</div></div>
       <label class="sw"><input type="checkbox" data-hp="${k}" ${H.add.includes(k) ? "checked" : ""}><span></span></label></div>`).join("")}</div>`
       : `<div class="mute">Full shows everything on one page: balances, insights, savings, goals, charts, bills and forecasts.</div>`}`);
