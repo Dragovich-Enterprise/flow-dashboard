@@ -366,6 +366,24 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
 .rgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 10px}.rgrid div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}
 .rgrid .mute{font-size:12px}.rgrid b{font-size:18px;letter-spacing:-.01em}.rnote{margin:6px 0;line-height:1.5}
 .leftcard{position:relative;cursor:pointer;padding:14px 16px}
+/* simple Home: only the cards marked for it, plus any parts the person added back */
+#p-overview:not(.simple) .simponly{display:none!important}
+#p-overview.simple [data-hs]:not(.hs-on){display:none!important}
+#p-overview.simple:not(.hs-insights) #insights>.isc:nth-child(n+2){display:none}
+#p-overview.simple:not(.hs-insights) #insights>.isc{flex:1 1 100%}
+#p-overview.simple:not(.hs-insights) #insCount{display:none}
+@media (min-width:761px){#p-overview.simple{max-width:760px;margin-left:auto;margin-right:auto}}
+.spendcard[hidden],.billscard[hidden]{display:none!important}
+.spendcard{position:relative;cursor:pointer;padding:14px 16px}
+.spendcard .lt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-right:18px}.spendcard .lt b{font-size:22px;letter-spacing:-.02em}
+.spendcard .ls{font-size:13.5px;color:var(--mute);margin-top:2px;padding-right:18px}.spendcard .ls b{color:var(--text);font-weight:600}
+.spendcard .go{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:20px}
+.sbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:9px 18px 6px 0}.sbar i{display:block;height:100%;border-radius:99px;background:var(--accent)}.sbar.over i{background:#DC2626}
+.billscard h2{margin-bottom:6px}.billscard .seeall{display:block;width:100%;margin-top:8px;padding:10px 0 2px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--accent-d);font-weight:600;font-size:14px;text-align:center}
+.hmcard{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px}.hmcard .t{font-weight:600}.hmcard .d{font-size:13px;color:var(--mute);margin-top:2px}
+.scat{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}.scat:first-of-type{border-top:0}
+.scat .bar{grid-column:2/4;height:5px;border-radius:99px;background:var(--line);overflow:hidden}.scat .bar i{display:block;height:100%;border-radius:99px}
+.hmopts .optrow:first-child{border-top:0}
 .leftcard .lt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-right:18px}.leftcard .lt b{font-size:24px;letter-spacing:-.02em}
 .leftcard .ls{font-size:13.5px;color:var(--mute);margin-top:2px;padding-right:18px}.leftcard .ls b{color:var(--text);font-weight:600}
 .leftcard .lpace{margin-top:4px}.leftcard .lpace span{font-weight:600}
@@ -793,19 +811,21 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
     <div class="card recapcard" id="recapCard" hidden></div>
     <div class="card setupcard" id="homeSetup" hidden></div>
     <div class="card setupcard histcard" id="histCard" hidden></div>
-    <div id="mobTop"><div class="swipe" id="swipe"></div><div class="dots" id="swipeDots"></div><div class="card acsum" id="acSum"></div></div>
+    <div class="card spendcard simponly" id="spendCard" hidden></div>
+    <div class="card billscard simponly" id="billsCard" hidden></div>
+    <div id="mobTop" data-hs="accounts"><div class="swipe" id="swipe"></div><div class="dots" id="swipeDots"></div><div class="card acsum" id="acSum"></div></div>
     <div class="inswrap" id="insWrap"><div class="insh"><h2>Insights <span class="inscount" id="insCount"></span></h2><button class="insall" id="insAll" hidden>See all</button></div><div class="insrow" id="insights"></div></div>
-    <div class="card savcard" id="savCard" hidden></div>
-    <div class="card gicard" id="giCard" hidden></div>
-    <div class="card aicard" id="aiCard"></div>
-    <div class="strip" id="strip"></div>
-    <div class="grid">
+    <div class="card savcard" id="savCard" data-hs="savings" hidden></div>
+    <div class="card gicard" id="giCard" data-hs="goals" hidden></div>
+    <div class="card aicard" id="aiCard" data-hs="ai"></div>
+    <div class="strip" id="strip" data-hs="accounts"></div>
+    <div class="grid" data-hs="accounts">
       <div class="card tap kpi" id="cardInc"><div class="mute">Income</div><div class="big pos" id="kInc"><span class="sk">&nbsp;</span></div><div class="sub" id="kIncSub"></div></div>
       <div class="card tap kpi" id="cardSpent"><div class="mute">Spent</div><div class="big" id="kSpent"><span class="sk">&nbsp;</span></div><div class="sub" id="kSpentSub"></div></div>
       <div class="card tap kpi" id="cardFlow"><div class="mute">Cash flow</div><div class="big" id="kFlow"><span class="sk">&nbsp;</span></div><div class="sub" id="kRate"></div></div>
       <div class="card tap kpi" id="cardNet"><div class="mute">Net worth</div><div class="big" id="kNet"><span class="sk">&nbsp;</span></div><div class="sub" id="kNetSub"></div></div>
     </div>
-    <div class="two">
+    <div class="two" data-hs="charts">
       <div class="card"><h2 id="paceTitle">Spend pace</h2><div class="hero mobonly" id="paceHero"></div><div class="hl" id="paceHead"></div><div class="chartbox"><canvas id="cPace"></canvas></div><div class="cfoot mobonly" id="paceFoot" hidden></div></div>
       <div class="card">
         <h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">Net worth
@@ -816,22 +836,23 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
           <div class="seg" id="nwY" title="How tall the line's swings look"><button data-y="fit">Zoom in</button><button data-y="zero">From $0</button></div></div>
         <div class="chartbox"><canvas id="cNet"></canvas></div></div>
     </div>
-    <div class="card upcard" id="upCard">
+    <div class="card upcard" id="upCard" data-hs="week">
       <div class="seg uptabs" id="upTabs" role="tablist"><button data-u="up" class="on" role="tab">Coming up</button><button data-u="mer" role="tab">Top merchants</button></div>
       <div class="upanes">
         <div class="upane on" id="paneUp"><h2>Coming up <span class="hint" id="payHint"></span></h2><div class="upsum" id="upSum"></div><div class="week" id="week"></div><div id="upList"></div></div>
         <div class="upane" id="paneMer"><h2>Top merchants</h2><div class="upsum" id="merSum"></div><div id="merchants"></div></div>
       </div>
     </div>
-    <div class="two fcrow">
+    <div class="two fcrow" data-hs="forecast">
       <div class="card fccard" id="fcCard" hidden><h2>Cash forecast <span class="hint">&mdash; next 30 days</span></h2><div class="fchead" id="fcHead"></div><div class="fcbox"><canvas id="cFc"></canvas></div><div class="fcfoot" id="fcFoot"></div></div>
       <div class="card"><h2>Recurring charges</h2><div id="recurring"></div></div>
     </div>
-    <div class="two">
+    <div class="two" data-hs="charts">
       <div class="card"><h2>Spending by category <span class="hint">&mdash; vs. the same point last period</span></h2>
         <div class="donutwrap"><div class="chartbox donut"><canvas id="cDonut"></canvas></div><div id="catBreak"></div></div></div>
       <div class="card"><h2>Income vs. spending</h2><div class="hero mobonly" id="trendHero"></div><div class="chartbox"><canvas id="cTrend"></canvas></div><div class="tsel" id="trendSel"></div></div>
     </div>
+    <div class="card hmcard simponly" id="homeMore"></div>
   </div>
 
   <!-- TRANSACTIONS -->
@@ -1011,6 +1032,8 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
         <div class="seg" id="themeSeg"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div></div>
       <div class="optrow"><div><div class="t">Hide amounts</div><div class="d">Shows $••• instead of numbers, for using Headroom in public. Also in the More menu.</div></div>
         <label class="sw"><input type="checkbox" id="hideAmt"><span></span></label></div>
+      <div class="optrow"><div><div class="t">Home screen</div><div class="d">Simple shows what's left to spend, your spending, the next bills and one insight. Full shows everything. <a class="link" id="homeEditSet">Choose what's on it</a></div></div>
+        <div class="seg" id="homeSeg"><button data-hm="simple">Simple</button><button data-hm="full">Full</button></div></div>
     </div>
     </section>
     <section class="setgrp" id="sg-acct"><h3 class="gh">Account</h3>
@@ -1315,7 +1338,7 @@ $("forgot").onclick = async () => {
   $("err").textContent = error ? error.message : "Check your email for a reset link.";
 };
 /** Sign out and leave nothing of this person's behind on the device (the next person may share the phone). */
-const PERSONAL_KEYS = ["hr_chat", "plaid_link_token", "plaid_link_item", "hr_lock", "hr_pk_offered", "hr_slide", "hr_hist_hide", "hr_recap_seen", "hr_invhist", "hr_inv_range", "hr_gi_hide", "hr_uptab"];
+const PERSONAL_KEYS = ["hr_chat", "plaid_link_token", "plaid_link_item", "hr_lock", "hr_pk_offered", "hr_slide", "hr_hist_hide", "hr_recap_seen", "hr_invhist", "hr_inv_range", "hr_gi_hide", "hr_uptab", "hr_home"];
 function forgetLocal() { PERSONAL_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); }
 const signOut = async () => {
   try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); const sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
@@ -1352,7 +1375,7 @@ function go(t) {
   S.tab = t;
   $("pTitle").textContent = TITLES[t] || "";
   $("app").classList.toggle("titled", !!TITLES[t]);
-  $("app").classList.toggle("norange", NO_RANGE.includes(t));
+  $("app").classList.toggle("norange", NO_RANGE.includes(t) || (t === "overview" && S.loaded && homeLayout().mode === "simple"));
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.t === t));
   document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === "p-" + t));
   const inMore = MORE.some(m => m[0] === t);
@@ -1533,7 +1556,7 @@ function renderAll() {
   classify(); S._ver = (S._ver || 0) + 1; S.flags = computeFlags();
   $("rangeLbl").textContent = rangeLabel(); $("rangeBtn").title = rangeSub();
   renderOverview(); renderStrip(); renderTrends(); renderRecurring(); renderBudget();
-  renderTxns(); renderAccts(); renderAcSum(); renderInvest(); renderGoals(); renderGI(); renderSav(); renderSettings(); renderPush(); renderInstallHint(); renderTags(); saveSchedule(); saveCarry(); saveGoalSnap(); saveDigest(); renderAiCard(); renderAiSettings(); renderWelcome(); renderLeft(); renderRecap(); renderSetupCards(); renderForecast(); renderHistCard(); renderHistory();
+  renderTxns(); renderAccts(); renderAcSum(); renderInvest(); renderGoals(); renderGI(); renderSav(); renderSettings(); renderPush(); renderInstallHint(); renderTags(); saveSchedule(); saveCarry(); saveGoalSnap(); saveDigest(); renderAiCard(); renderAiSettings(); renderWelcome(); renderLeft(); renderSimpleHome(); renderRecap(); renderSetupCards(); renderForecast(); renderHistCard(); renderHistory();
   if (S.drill) refreshDrill();
 }
 
@@ -3510,6 +3533,109 @@ function renderLeft() {
   el.onclick = () => openPlan();
 }
 const openLeft = () => openPlan();
+
+// ---------- simple Home ----------
+if (store.get("hr_home") === "simple") $("p-overview").classList.add("simple");
+/** Parts of the full Home someone can add back onto the simple one. Keys match data-hs on the Home cards. */
+const HOME_PARTS = [
+  ["accounts", "🏦", "Balances and totals", "Account balances, income, spending and net worth"],
+  ["insights", "💡", "Every insight", "All of them in a swipe row, not just the top one"],
+  ["savings", "🐷", "Saved this month", "How much of your pay you kept"],
+  ["goals", "🎯", "Goals and investing", "Progress on goals and your investments"],
+  ["ai", "✨", "AI review", "A short read on your month from Ask Headroom"],
+  ["week", "📅", "Week ahead and top stores", "The 7-day bill strip and where your money goes"],
+  ["forecast", "🔁", "Cash forecast and repeat charges", "Your balance for the next 30 days and every subscription"],
+  ["charts", "📊", "Charts", "Spending pace, net worth, categories, income vs. spending"]];
+/** Saved per person in app_settings. No row means a new person: they start on the simple Home.
+ *  People who had Headroom before the simple Home were given a "full" row when it went live, so their Home didn't change. */
+function homeLayout() {
+  const v = S.settings && S.settings.home_layout;
+  if (!v || !v.mode) return { mode: "simple", add: [] };
+  return { mode: v.mode === "full" ? "full" : "simple", add: Array.isArray(v.add) ? v.add.filter(k => HOME_PARTS.some(p => p[0] === k)) : [] };
+}
+async function setHomeLayout(v) {
+  const prev = S.settings.home_layout; S.settings.home_layout = v; renderSimpleHome(); // show it at once, put it back if the save fails
+  if (!(await saveSetting("home_layout", v))) { S.settings.home_layout = prev; renderSimpleHome(); }
+}
+function renderSimpleHome() {
+  const H = homeLayout(), simple = H.mode === "simple", pane = $("p-overview");
+  pane.classList.toggle("simple", simple);
+  store.set("hr_home", H.mode); // so the next open starts in the right layout before the data arrives
+  pane.classList.toggle("hs-insights", simple && H.add.includes("insights"));
+  pane.querySelectorAll("[data-hs]").forEach(el => el.classList.toggle("hs-on", H.add.includes(el.dataset.hs)));
+  if (S.tab === "overview") $("app").classList.toggle("norange", simple);
+  document.querySelectorAll("#homeSeg button").forEach(b => b.classList.toggle("on", b.dataset.hm === H.mode));
+  if (!simple) return;
+  renderSpendCard(); renderBillsCard();
+  const left = HOME_PARTS.filter(p => !H.add.includes(p[0]));
+  $("homeMore").innerHTML = `<div><div class="t">${left.length ? "Want more on Home?" : "Everything is on your Home"}</div><div class="d">${left.length ? "Add charts, savings, goals and more. They're also a tap away in the tabs below." : "You can take parts off, or switch to the full Home."}</div></div><button class="mini" id="hmEdit">Customize</button>`;
+  $("hmEdit").onclick = openHomeEdit;
+}
+/** One spending line: what's gone out this month, against what you have to spend, with last month for scale. */
+function spendFacts() {
+  const today = todayISO(), cur = today.slice(0, 7), day = Number(today.slice(8, 10)), pm = addMonths(cur, -1);
+  const spent = netSpend(monthTx(cur)), L = leftToSpend();
+  const last = S.months.includes(pm) ? netSpend(txIn({ from: pm + "-01", to: dstr(Math.min(dnum(endOfMonth(pm)), dnum(pm + "-01") + day - 1)) })) : null;
+  const cap = !L ? null : L.mode === "budget" ? L.budget : Math.max(0, L.spent + L.left);
+  return { cur, spent, last, cap, mode: L && L.mode };
+}
+function renderSpendCard() {
+  const el = $("spendCard"); el.hidden = !S.tx.length; if (el.hidden) return;
+  const F = spendFacts(), name = monthLong(F.cur).split(" ")[0], over = F.cap != null && F.spent > F.cap;
+  const pct = F.cap ? Math.min(100, Math.round(F.spent / F.cap * 100)) : 0, d = F.last != null ? F.spent - F.last : null;
+  const vs = d == null || !F.last ? "" : Math.abs(d) < Math.max(10, F.last * .02) ? "about the same as last month by now" : `${money(Math.abs(d))} ${d > 0 ? "more" : "less"} than last month by now`;
+  el.innerHTML = `<div class="lt"><span class="mute">Spent in ${esc(name)}</span><b>${money(F.spent)}</b></div>
+    ${F.cap ? `<div class="sbar ${over ? "over" : ""}" role="img" aria-label="${pct}% used"><i style="width:${pct}%"></i></div>` : ""}
+    <div class="ls">${F.cap ? `${over ? `<b class="neg">${money(F.spent - F.cap)} over</b> ` : ""}of <b>${money(F.cap)}</b> ${F.mode === "budget" ? "in your budget" : "you have to spend"}${vs ? " · " : ""}` : ""}${vs}${!F.cap && !vs ? "Tap to see where it went" : ""}</div><span class="go">›</span>`;
+  el.onclick = openSpending;
+}
+/** Where this month's money went, by category, with a way into every charge and the Trends page. */
+function openSpending() {
+  const F = spendFacts(), name = monthLong(F.cur).split(" ")[0], rows = monthTx(F.cur).filter(isSpendish);
+  const byCat = Object.entries(sumBy(rows, eff, t => t.amount)).filter(c => c[1] > 0.5).sort((a, b) => b[1] - a[1]), top = byCat.length ? byCat[0][1] : 0;
+  const d = F.last ? F.spent - F.last : null;
+  openModal(`Spending in ${name}`, monthLong(F.cur), `
+    <div class="incsum"><div class="big">${money(F.spent)}</div>
+      <div class="mute">${F.cap ? `of ${money(F.cap)} ${F.mode === "budget" ? "in your budget" : "you have to spend this month"}` : "spent so far this month"}</div>
+      ${d != null ? `<div class="mute">Last month by now: ${money(F.last)} ${deltaHTML(F.spent, F.last, true)}</div>` : ""}</div>
+    <h3 class="inch">By category</h3>
+    ${byCat.length ? byCat.slice(0, 8).map(([c, v]) => `<div class="scat" data-c="${esc(c)}"><i class="dot" style="background:${catColor(c)}"></i><span>${esc(pretty(c))} <span class="mute">· ${Math.round(v / F.spent * 100)}%</span></span><b>${money(v)}</b>
+      <div class="bar"><i style="width:${Math.max(3, Math.round(v / top * 100))}%;background:${catColor(c)}"></i></div></div>`).join("")
+      + (byCat.length > 8 ? `<div class="mute" style="padding-top:6px">+ ${byCat.length - 8} more · ${money(byCat.slice(8).reduce((s, c) => s + c[1], 0))}</div>` : "")
+      : `<div class="mute">Nothing spent yet this month.</div>`}
+    <div class="btns"><button id="spAll">See every charge</button><button id="spTrends">See trends</button></div>`);
+  const forMonth = () => monthTx(F.cur);
+  $("mBody").querySelectorAll("[data-c]").forEach(r => r.onclick = () => drillTx(pretty(r.dataset.c), monthLong(F.cur), () => forMonth().filter(t => isSpendish(t) && eff(t) === r.dataset.c), "amt"));
+  $("spAll").onclick = () => drillTx("Everything you spent", monthLong(F.cur), () => forMonth().filter(isSpendish), "amt");
+  $("spTrends").onclick = () => { closeModal(); go("trends"); };
+}
+const upRow = e => `<div class="rowline"><span>${e.kind === "pay" ? "💰" : "📅"} ${esc(e.name)} <span class="mute">· ${esc(shortDate(e.d))}, ${inDays(e.d)}</span></span>
+  <span class="${e.kind === "pay" ? "pos" : ""}" style="font-weight:600">${e.kind === "pay" ? "+" : ""}${money2(e.amt)}</span></div>`;
+/** The next three bills, and when the next paycheck lands. */
+function renderBillsCard() {
+  const el = $("billsCard"); el.hidden = !S.tx.length; if (el.hidden) return;
+  const ev = upcoming(31), bills = ev.filter(e => e.kind === "bill"), pay = ev.find(e => e.kind === "pay");
+  el.innerHTML = `<h2>Next bills</h2>${pay ? `<div class="upsum">Payday ${inDays(pay.d)} · <b class="pos">+${money(pay.amt)}</b></div>` : ""}
+    ${bills.length ? bills.slice(0, 3).map(upRow).join("") : `<div class="mute">No bills spotted yet. Headroom finds them once it has seen a month or two of charges.</div>`}
+    ${ev.length > 3 ? `<button class="seeall" id="billsAll">See all bills and paydays</button>` : ""}`;
+  if ($("billsAll")) $("billsAll").onclick = () => { const all = upcoming(31);
+    openModal("Coming up", "Next 30 days", all.map(upRow).join("") + `<div class="btns"><button id="upRec">See repeat charges</button></div>`);
+    $("upRec").onclick = () => { closeModal(); go("recurring"); }; };
+}
+/** Choose what's on Home: the simple one with parts added back, or the full one. */
+function openHomeEdit() {
+  const H = homeLayout();
+  openModal("Your Home", "Changes save right away", `
+    <div class="seg" id="hmMode" style="margin-bottom:12px"><button data-hm="simple" class="${H.mode === "simple" ? "on" : ""}">Simple</button><button data-hm="full" class="${H.mode === "full" ? "on" : ""}">Full</button></div>
+    ${H.mode === "simple" ? `<div class="mute" style="margin-bottom:6px">Always on Home: what's left to spend, your spending, the next bills and one insight. Add more:</div>
+    <div class="hmopts">${HOME_PARTS.map(([k, ic, t, d]) => `<div class="optrow"><div><div class="t">${ic} ${esc(t)}</div><div class="d">${esc(d)}</div></div>
+      <label class="sw"><input type="checkbox" data-hp="${k}" ${H.add.includes(k) ? "checked" : ""}><span></span></label></div>`).join("")}</div>`
+      : `<div class="mute">Full shows everything on one page: balances, insights, savings, goals, charts, bills and forecasts.</div>`}`);
+  $("mBody").querySelectorAll("#hmMode [data-hm]").forEach(b => b.onclick = async () => { if (b.dataset.hm === H.mode) return; await setHomeLayout({ mode: b.dataset.hm, add: H.add }); openHomeEdit(); });
+  $("mBody").querySelectorAll("[data-hp]").forEach(c => c.onchange = () => { const add = HOME_PARTS.map(p => p[0]).filter(k => k === c.dataset.hp ? c.checked : homeLayout().add.includes(k)); setHomeLayout({ mode: "simple", add }); });
+}
+document.querySelectorAll("#homeSeg button").forEach(b => b.onclick = () => { const H = homeLayout(); if (b.dataset.hm !== H.mode) setHomeLayout({ mode: b.dataset.hm, add: H.add }); });
+$("homeEditSet").onclick = e => { e.preventDefault(); openHomeEdit(); };
 const planLine = (label, amt, cls, attrs = "") => `<div class="rowline" ${attrs}><span>${label}</span><span class="${cls || ""}" style="font-weight:600;white-space:nowrap">${amt}</span></div>`;
 /** The plan for this month, with what's left to spend at the top and every line behind it. */
 function openPlan() {
