@@ -382,7 +382,7 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
 .plbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--soft);margin:12px 0 10px}
 .plbar i{display:block;height:100%;min-width:3px}.plbar i+i{border-left:2px solid var(--card)}
 .plb{background:#F59E0B}.plg{background:#6366F1}.plu{background:var(--accent)}.plf{background:var(--line2)}
-.plrows{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;cursor:pointer}
+.plrows{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;cursor:pointer}
 .plrows>div{display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--mute);min-width:0}
 .plrows>div span{display:flex;align-items:center;gap:5px;white-space:nowrap}.plrows i{width:8px;height:8px;border-radius:2px;display:inline-block;flex:0 0 auto}
 .plrows small{font-size:12px;color:var(--mute)}
@@ -3602,23 +3602,23 @@ function anticipated() {
   const amt = P.income - P.bills - P.budTot;
   return { P, amt, pct: Math.round(amt / P.income * 100) };
 }
-/** Budget tab: the month's plan as one bar and six figures. */
+/** Budget tab: the month's plan as one bar and four figures: income, bills, budgets, anticipated savings. */
 function renderPlan() {
   const el = $("planCard"); if (!el) return;
   const P = monthPlan(), name = monthLong(P.m).split(" ")[0];
   if (!P.income && !P.bills && !P.budTot) { el.innerHTML = `<div class="plh"><h2 style="margin:0">${name} plan</h2></div><div class="mute" style="margin-top:6px">Expected income appears once Headroom sees two paychecks. <a class="link" id="plSet">Type your monthly income</a></div>`;
     $("plSet").onclick = () => { openPlan(); setTimeout(() => $("plInc") && $("plInc").click(), 50); }; return; }
-  const base = Math.max(P.income, P.bills + P.goalsTot + P.budTot, 1), pct = v => Math.max(0, v / base * 100).toFixed(1);
-  const segs = [["Bills", P.bills, "plb"], ["Goals", P.goalsTot, "plg"], ["Budgets", P.budTot, "plu"], [P.unplanned < 0 ? "" : "Unplanned", Math.max(0, P.unplanned), "plf"]];
+  // one figure for what's left: income − bills − budgets. Goal set-asides are part of it, so they show under it rather than as their own box.
+  const sav = P.income - P.bills - P.budTot, base = Math.max(P.income, P.bills + P.budTot, 1), pct = v => Math.max(0, v / base * 100).toFixed(1);
+  const segs = [["Bills", P.bills, "plb"], ["Budgets", P.budTot, "plu"], ["Anticipated savings", Math.max(0, sav), "plg"]];
   el.innerHTML = `<div class="plh"><h2 style="margin:0">${name} plan</h2><button class="mini" id="plOpen">Details</button></div>
     <div class="plbar">${segs.filter(s => s[1] > 0).map(s => `<i class="${s[2]}" style="width:${pct(s[1])}%" title="${s[0]}"></i>`).join("")}</div>
     <div class="plrows">
       <div><span>Income${P.own != null ? ` <span class="mute">· planned</span>` : ""}</span><b class="pos">${P.income ? money(P.income) : "–"}</b></div>
       <div><span><i class="plb"></i>Bills</span><b>${money(P.bills)}</b></div>
-      <div><span><i class="plg"></i>Goals</span><b>${money(P.goalsTot)}</b></div>
       <div><span><i class="plu"></i>Budgets</span><b>${money(P.budTot)}</b></div>
-      <div class="plt"><span><i class="plf"></i>${P.unplanned < 0 ? "Over-planned" : "Unplanned"}</span><b class="${P.unplanned < 0 ? "neg" : "pos"}">${P.unplanned < 0 ? "−" : ""}${money(Math.abs(P.unplanned))}</b></div>
-      ${(() => { const A = anticipated(); return A ? `<div class="pls"><span>Anticipated savings</span><b class="${A.amt < 0 ? "neg" : "pos"}">${A.amt < 0 ? "−" : ""}${money(Math.abs(A.amt))}</b><small>${A.amt > 0 ? `${A.pct}% of income` : "&nbsp;"}</small></div>` : ""; })()}
+      <div><span><i class="plg"></i>${sav < 0 ? "Over-planned" : "Anticipated savings"}</span><b class="${sav < 0 ? "neg" : "pos"}">${sav < 0 ? "−" : ""}${money(Math.abs(sav))}</b>
+        ${P.income > 0 && sav > 0 ? `<small>${Math.round(sav / P.income * 100)}% of income${P.goalsTot > 0.5 ? `, incl. ${money(Math.min(P.goalsTot, sav))} for goals` : ""}</small>` : ""}</div>
     </div>`;
   $("plOpen").onclick = () => openPlan();
   el.querySelector(".plrows").onclick = () => openPlan();
