@@ -382,14 +382,10 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
 .plbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--soft);margin:12px 0 10px}
 .plbar i{display:block;height:100%;min-width:3px}.plbar i+i{border-left:2px solid var(--card)}
 .plb{background:#F59E0B}.plg{background:#6366F1}.plu{background:var(--accent)}.plf{background:var(--line2)}
-.plrows{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;cursor:pointer}
+.plrows{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;cursor:pointer}
 .plrows>div{display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--mute);min-width:0}
 .plrows>div span{display:flex;align-items:center;gap:5px;white-space:nowrap}.plrows i{width:8px;height:8px;border-radius:2px;display:inline-block;flex:0 0 auto}
-.ascard{cursor:pointer}.ascard .savtop{margin:6px 0 2px}.asbar{position:relative;height:8px;border-radius:4px;background:var(--soft);overflow:hidden;margin:10px 0 8px}
-.asbar i{display:block;height:100%;border-radius:4px;background:var(--warn)}.asbar i.ok{background:var(--accent)}
-.asl{font-size:13.5px;line-height:1.45;margin-top:4px}.asl .link{white-space:nowrap}.asl.mute{font-size:13px}
-.asrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.asrow:first-child{border-top:0}
-.asrow .mute{font-size:12.5px}.asrow button{white-space:nowrap}
+.plrows small{font-size:12px;color:var(--mute)}
 .plrows b{font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}.plrows b:not(.pos):not(.neg){color:var(--text)}
 .leftcard .lt b .perday{font-size:14px;font-weight:500;color:var(--mute);letter-spacing:0}
 .rollmk{color:var(--accent-d);font-size:13px;font-weight:700}.bmeta .carry{color:var(--accent-d)}.bmeta .carry.neg{color:var(--bad)}
@@ -511,7 +507,7 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
   .layer.closing .box{animation:down .22s ease both}
   .grab{display:block}
   .brow{grid-template-columns:1fr 92px 30px 30px;gap:8px 10px}
-  .plrows{grid-template-columns:repeat(2,minmax(0,1fr))}.plrows .plt{grid-column:1/-1}
+  .plrows{grid-template-columns:repeat(2,minmax(0,1fr))}
   .brow .bprog{grid-column:1/-1;order:3}
   .brow.other{margin:0 -14px;padding:11px 14px}
   .filters input[type=search]{min-width:100%}
@@ -870,7 +866,6 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
   <div class="pane" id="p-budget">
     <div class="card setupcard" id="budSetupCard" hidden></div>
     <div class="card plancard" id="planCard"></div>
-    <div class="card ascard" id="asCard" hidden></div>
     <div class="grid">
       <div class="card kpi"><div class="mute">Budgeted</div><div class="big" id="bTot">&ndash;</div><div class="sub" id="bTotSub"></div></div>
       <div class="card kpi"><div class="mute">Spent</div><div class="big" id="bSp">&ndash;</div><div class="sub" id="bSpSub"></div></div>
@@ -1999,7 +1994,7 @@ function chatContext() {
     `Monthly budgets: ${Object.entries(bud).map(([c, v]) => `${pretty(c)} ${rawMoney(v)}`).join(", ") || "none set"}.`,
     `Accounts: ${shownAccts().map(a => `${a.nickname || a.name} (${SUB[a.subtype] || a.type})`).join(", ")}${manualAll().length ? `; added by hand: ${manualAll().map(x => `${x.name} (${manualLabel(x)})`).join(", ")}` : ""}.`,
     (() => { const P = monthPlan(); return P.income ? `This month's plan: income ${rawMoney(P.income)}${P.own != null ? " (the person's own planned figure)" : ""}, bills ${rawMoney(P.bills)}, goals set aside ${rawMoney(P.goalsTot)}, everyday budgets ${rawMoney(P.budTot)}, unplanned ${rawMoney(P.unplanned)}. Left to spend this month ${rawMoney(P.left)}.` : ""; })(),
-    (() => { const A = anticipated(); return A ? `Anticipated savings this month (income − bills − everyday budgets, goal set-asides included): ${rawMoney(A.amt)}; savings target ${A.T.off ? "none" : `${rawMoney(A.T.amt)} (${A.T.own ? "their own" : "Headroom's suggested 20% of income; they haven't set one"})`}${A.over > 0.5 ? `; spending is already ${rawMoney(A.over)} past their budgets, so about ${rawMoney(A.likely)}` : ""}.` : ""; })(),
+    (() => { const A = anticipated(); return A ? `Anticipated savings this month (income − bills − everyday budgets, goal set-asides included): ${rawMoney(A.amt)}, ${A.pct}% of income.` : ""; })(),
     S.budgets.some(b => b.rollover) ? `Rollover budgets (leftover carries into next month): ${S.budgets.filter(b => b.rollover).map(b => `${pretty(b.category)} (${b.rollover === "both" ? "leftover and overspending" : "leftover only"}, carried into this month ${rawMoney(carryWith(b, todayISO().slice(0, 7)))})`).join(", ")}.` : "",
     liveTags().length ? `Tags (trips and events across categories): ${liveTags().map(g => { const st = tagStats(g); return `${g.name} spent ${rawMoney(st.spent)}${st.b != null ? ` of a ${rawMoney(st.b)} budget` : ""}`; }).join("; ")}.` : "",
     (() => { const cur = todayISO().slice(0, 7), line = v => `${monthLong(v.m)}${v.partial ? " so far" : ""}: kept ${rawMoney(v.cash)} of ${rawMoney(v.take)} take-home (cash savings rate ${pctTxt(v.cashRate)})${v.on ? `; with the 401(k) (${rawMoney(v.you)} in contributions, employer match included) saved ${rawMoney(v.saved)}, ${pctTxt(v.totalRate)} of all pay` : ""}`;
@@ -3600,12 +3595,19 @@ async function setGoalPlan(id, mode, amt) {
   if (error) { toast(/plan_mode|monthly_amount/.test(error.message) ? "This needs the latest Headroom update on the server." : error.message, true); return false; }
   const g = S.goals.find(x => String(x.id) === String(id)); if (g) Object.assign(g, patch); return true;
 }
-/** Budget tab: the month's plan as one bar and five lines. */
+/** Anticipated savings for this month: income − bills − everyday budgets, so goal set-asides count as savings
+ *  (it equals Goals + Unplanned). It's the same plan, so it moves the moment a budget changes. null with no income to plan with. */
+function anticipated() {
+  const P = monthPlan(); if (!(P.income > 0)) return null;
+  const amt = P.income - P.bills - P.budTot;
+  return { P, amt, pct: Math.round(amt / P.income * 100) };
+}
+/** Budget tab: the month's plan as one bar and six figures. */
 function renderPlan() {
   const el = $("planCard"); if (!el) return;
   const P = monthPlan(), name = monthLong(P.m).split(" ")[0];
   if (!P.income && !P.bills && !P.budTot) { el.innerHTML = `<div class="plh"><h2 style="margin:0">${name} plan</h2></div><div class="mute" style="margin-top:6px">Expected income appears once Headroom sees two paychecks. <a class="link" id="plSet">Type your monthly income</a></div>`;
-    $("plSet").onclick = () => { openPlan(); setTimeout(() => $("plInc") && $("plInc").click(), 50); }; renderAnt(); return; }
+    $("plSet").onclick = () => { openPlan(); setTimeout(() => $("plInc") && $("plInc").click(), 50); }; return; }
   const base = Math.max(P.income, P.bills + P.goalsTot + P.budTot, 1), pct = v => Math.max(0, v / base * 100).toFixed(1);
   const segs = [["Bills", P.bills, "plb"], ["Goals", P.goalsTot, "plg"], ["Budgets", P.budTot, "plu"], [P.unplanned < 0 ? "" : "Unplanned", Math.max(0, P.unplanned), "plf"]];
   el.innerHTML = `<div class="plh"><h2 style="margin:0">${name} plan</h2><button class="mini" id="plOpen">Details</button></div>
@@ -3616,130 +3618,10 @@ function renderPlan() {
       <div><span><i class="plg"></i>Goals</span><b>${money(P.goalsTot)}</b></div>
       <div><span><i class="plu"></i>Budgets</span><b>${money(P.budTot)}</b></div>
       <div class="plt"><span><i class="plf"></i>${P.unplanned < 0 ? "Over-planned" : "Unplanned"}</span><b class="${P.unplanned < 0 ? "neg" : "pos"}">${P.unplanned < 0 ? "−" : ""}${money(Math.abs(P.unplanned))}</b></div>
+      ${(() => { const A = anticipated(); return A ? `<div class="pls"><span>Anticipated savings</span><b class="${A.amt < 0 ? "neg" : "pos"}">${A.amt < 0 ? "−" : ""}${money(Math.abs(A.amt))}</b><small>${A.amt > 0 ? `${A.pct}% of income` : "&nbsp;"}</small></div>` : ""; })()}
     </div>`;
   $("plOpen").onclick = () => openPlan();
   el.querySelector(".plrows").onclick = () => openPlan();
-  renderAnt();
-}
-
-// ---------- Budget tab: anticipated savings ----------
-// What this month's plan leaves you: income − bills − everyday budgets. Money set aside for goals counts, since it's kept.
-// It's the same plan as the card above, so it moves the moment a budget changes. Only the person's own "savings_target" setting is saved.
-const AS_PCT = 20;
-/** The savings target: their own amount or share of income, or a suggested 20% of income until they set one. */
-function savTarget(income) {
-  const t = S.settings.savings_target || null;
-  if (t && t.off) return { off: true, amt: 0, own: true, label: "no target" };
-  if (t && posNum(t.amt)) return { amt: posNum(t.amt), own: true, label: "" };
-  const pct = t && posNum(t.pct) ? posNum(t.pct) : AS_PCT;
-  return { amt: income * pct / 100, pct, own: !!(t && posNum(t.pct)), label: `${Math.round(pct * 10) / 10}% of income${t && posNum(t.pct) ? "" : ", suggested"}` };
-}
-/** Usual spending per category: the average of the last 3 full months. */
-function usualSpend() {
-  const ms = coverage().fullMonths.slice(0, 3), avg = {};
-  ms.forEach(m => monthTx(m).filter(isSpendish).forEach(t => avg[eff(t)] = (avg[eff(t)] || 0) + t.amount / ms.length));
-  return { ms, avg };
-}
-/** Budgets set higher than what you usually spend, and what lowering each to your usual spending adds to savings.
- *  A budget that holds bills (rent inside Home & Utilities) only gives back the part above those bills. */
-function budgetSlack(P) {
-  const { ms, avg } = usualSpend(); if (!ms.length) return [];
-  const have = new Set(S.budgets.map(b => b.category)), inB = Object.fromEntries(P.buds.map(x => [x.c, x.inBills]));
-  const other = Object.entries(avg).filter(([c]) => !have.has(c) && !NOT_BUDGETED.includes(c)).reduce((s, [, v]) => s + v, 0);
-  return S.budgets.filter(b => Number(b.monthly_amount) > 0 && !NOT_SPENDING.includes(b.category)).map(b => {
-    const amt = Number(b.monthly_amount), usual = Math.max(0, b.category === "__OTHER" ? other : avg[b.category] || 0), to = Math.max(10, Math.ceil(usual / 10) * 10), ib = inB[b.category] || 0;
-    return { c: b.category, amt, usual, to, gain: Math.max(0, amt - ib) - Math.max(0, to - ib) };
-  }).filter(x => x.to < x.amt && x.gain >= 25).sort((a, b) => b.gain - a.gain);
-}
-/** Everything the card and the sheet show. null until there's income to plan with. */
-function anticipated() {
-  const P = monthPlan(); if (!(P.income > 0)) return null;
-  const amt = P.income - P.bills - P.budTot, over = Math.max(0, P.everyday - P.budTot), T = savTarget(P.income);
-  const prev = addMonths(P.m, -1), c = savCfg(), k401 = c.src === "linked" || c.src === "manual" ? plan401(prev, incomeOf(monthTx(prev))).you : 0;
-  const last = S.months.includes(prev) && coverage().fullMonths.includes(prev) ? savingsFor(prev) : null;
-  return { P, amt, over, likely: amt - over, T, gap: T.off ? 0 : T.amt - amt, k401, last, rate: amt / P.income };
-}
-const pctOf = (v, of) => of > 0 ? `${Math.round(v / of * 100)}%` : "–";
-function renderAnt() {
-  const el = $("asCard"); if (!el) return;
-  const A = anticipated(); el.hidden = !A; if (!A) return;
-  const { P, T } = A, name = monthLong(P.m).split(" ")[0], short = A.gap > 0.5, fill = T.off || !T.amt ? 0 : Math.max(0, Math.min(1, A.amt / T.amt));
-  const slack = short ? budgetSlack(P) : [], find = slack.reduce((s, x) => s + x.gain, 0);
-  el.innerHTML = `<div class="plh"><div class="savh"><b>ANTICIPATED SAVINGS · ${esc(name.toUpperCase())}</b></div><button class="mini" id="asOpen">Details</button></div>
-    <div class="savtop"><span class="savbig ${A.amt < 0 ? "neg" : ""}">${A.amt < 0 ? "−" : ""}${money(Math.abs(A.amt))}</span>
-      <span class="mute">${A.amt < 0 ? "Bills and budgets add up to more than your income" : `${pctOf(A.amt, P.income)} of income · income − bills − budgets`}</span></div>
-    ${T.off ? "" : `<div class="asbar" role="img" aria-label="${esc(`${rawMoney(A.amt)} of a ${rawMoney(T.amt)} target`)}"><i class="${short ? "" : "ok"}" style="width:${(fill * 100).toFixed(1)}%"></i></div>
-    <div class="asl">${short ? `<b class="warnc">${money(A.gap)} short</b> of your ${money(T.amt)} target${T.label ? ` <span class="mute">(${esc(T.label)})</span>` : ""}`
-      : `<b class="pos">✓ ${A.gap < -0.5 ? `${money(-A.gap)} above` : "Right on"}</b> your ${money(T.amt)} target${T.label ? ` <span class="mute">(${esc(T.label)})</span>` : ""}`}</div>`}
-    ${short ? `<div class="asl mute">${find >= 25 ? `Lowering budgets you don't use fully frees up ${money(Math.min(find, A.gap))}${find >= A.gap ? ", enough to get there" : ""}. <a class="link" id="asWhere">See where</a>`
-      : `Your budgets are close to what you usually spend, so getting there means spending less somewhere. <a class="link" id="asWhere">See the numbers</a>`}</div>` : ""}
-    ${A.over > 0.5 ? `<div class="asl"><span class="warnc">Spending is ${money(A.over)} past your budgets already</span>, so expect about ${money(A.likely)}.</div>` : ""}
-    ${A.k401 > 0.5 ? `<div class="asl mute">Plus about ${money(A.k401)} to your 401(k), like last month.</div>` : ""}
-    ${A.last ? `<div class="asl mute">Last month you kept ${A.last.cash < 0 ? "−" : ""}${money(Math.abs(A.last.cash))}.</div>` : ""}`;
-  el.onclick = () => openAnt();
-  if ($("asWhere")) $("asWhere").onclick = e => { e.stopPropagation(); openAnt(true); };
-}
-const isAntOpen = () => !$("modal").classList.contains("hidden") && $("mTitle").textContent === "Anticipated savings";
-/** The month's savings in full: how it's worked out, the target, and which budgets could give some back. */
-function openAnt(toWhere) {
-  const A = anticipated(); if (!A) return;
-  const { P, T } = A, name = monthLong(P.m).split(" ")[0], neg = n => "−" + money(n), slack = budgetSlack(P), find = slack.reduce((s, x) => s + x.gain, 0);
-  const unpl = A.amt - P.goalsTot;
-  openModal("Anticipated savings", `${monthLong(P.m)} · if spending stays within your budgets`, `
-    <div class="incsum"><div class="big ${A.amt < 0 ? "neg" : "pos"}">${A.amt < 0 ? "−" : ""}${money(Math.abs(A.amt))}</div>
-      <div class="mute">${A.amt < 0 ? "Bills and budgets add up to more than your income." : `${pctOf(A.amt, P.income)} of this month's income${A.k401 > 0.5 ? `, plus about ${money(A.k401)} to your 401(k)` : ""}`}</div></div>
-    <h3 class="inch">How it's worked out</h3>
-    ${planLine(`💰 Income <span class="mute">· ${P.own != null ? "your planned amount" : `${money(P.mi.received)} in, ${money(P.mi.expected)} expected`}</span>`, "+" + money(P.income), "pos")}
-    ${planLine(`📅 Bills <span class="mute">· ${P.sched.length} this month</span>`, P.bills ? neg(P.bills) : "–")}
-    ${planLine(`🧾 Budgets <span class="mute">· everyday spending${P.buds.some(x => x.inBills) ? ", not counting bills inside them" : ""}</span>`, P.budTot ? neg(P.budTot) : "–")}
-    ${planLine(`<b>Anticipated savings</b>`, (A.amt < 0 ? "−" : "") + money(Math.abs(A.amt)), A.amt < 0 ? "neg" : "pos")}
-    ${P.goalsTot > 0.5 && A.amt > 0 ? `<div class="lbills"><div><span>🎯 Set aside for goals</span><span>${money(Math.min(P.goalsTot, A.amt))}</span></div><div><span>${unpl >= 0 ? "Not given a job yet" : "Goals planned beyond this"}</span><span>${unpl < 0 ? "−" : ""}${money(Math.abs(unpl))}</span></div></div>` : ""}
-    ${A.over > 0.5 ? `<p class="rnote"><span class="warnc">Spending so far is ${money(A.over)} past your budgets</span> (${money(P.everyday)} on everything but bills, against ${money(P.budTot)} budgeted), so expect about ${money(A.likely)}.</p>` : ""}
-    <h3 class="inch">Your target</h3>
-    ${T.off ? `<div class="rowline"><span class="mute">No savings target</span><a class="link" id="asTgt">Set one</a></div>`
-      : `<div class="rowline"><span>🎯 ${money(T.amt)} a month <span class="mute">· ${esc(T.label || "your own amount")}</span></span><a class="link" id="asTgt">${T.own ? "Change" : "Set yours"}</a></div>
-      <p class="rnote">${A.gap > 0.5 ? `<b class="warnc">${money(A.gap)} short.</b> ${find >= A.gap ? "Lowering the budgets below to what you usually spend gets you there." : find >= 25 ? `Lowering the budgets below frees up ${money(find)}; the other ${money(A.gap - find)} means spending less than usual somewhere.` : "Your budgets are close to what you usually spend, so getting there means spending less than usual somewhere."}`
-        : `<b class="pos">✓ ${A.gap < -0.5 ? `${money(-A.gap)} above` : "Right on"} your target.</b>`}</p>`}
-    <h3 class="inch" id="asWhereH">Budgets above what you usually spend</h3>
-    ${slack.length ? `<div class="mute" style="font-size:13px;margin-bottom:4px">Average of your last ${usualSpend().ms.length} full month${usualSpend().ms.length === 1 ? "" : "s"}. Lowering one adds the difference to your savings.</div>
-      ${slack.map(x => `<div class="asrow"><span>${esc(pretty(x.c))}<br><span class="mute">${money(x.amt)} budget · you usually spend ${money(x.usual)}</span></span>
-        <button class="mini" data-aslow="${esc(x.c)}" data-to="${x.to}">Lower to ${money(x.to)} <span class="pos">+${money(x.gain)}</span></button></div>`).join("")}`
-      : `<div class="mute">${coverage().fullMonths.length ? "Every budget is at or below what you usually spend." : "This shows once Headroom has a full month of your spending."}</div>`}
-    ${A.last ? `<h3 class="inch">Last month</h3>${planLine(`What you actually kept in ${esc(monthLong(A.last.m).split(" ")[0])} <span class="mute">· take-home − spending</span>`, (A.last.cash < 0 ? "−" : "") + money(Math.abs(A.last.cash)), A.last.cash < 0 ? "neg" : "")}` : ""}`);
-  $("asTgt").onclick = () => openAntTarget();
-  $("mBody").querySelectorAll("[data-aslow]").forEach(b => b.onclick = async () => { const c = b.dataset.aslow, to = Number(b.dataset.to);
-    b.disabled = true; await saveBudget(c, to, true); renderAll(); openAnt(true); const N = anticipated(); toast(`${pretty(c)} budget set to ${money(to)}${N ? ` · anticipated savings ${money(N.amt)}` : ""}`); });
-  if (toWhere && slack.length) setTimeout(() => $("asWhereH") && $("asWhereH").scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "start" }), 60);
-}
-/** Set the savings target: a share of income, a dollar amount, or none. Saved to the person's own settings. */
-function openAntTarget() {
-  const P = monthPlan(), t = S.settings.savings_target || {}, inc = P.income || 0;
-  let kind = t.off ? "off" : posNum(t.amt) ? "amt" : "pct";
-  const draw = () => {
-    const v = kind === "amt" ? (posNum(t.amt) || "") : (posNum(t.pct) || AS_PCT);
-    openLayer("sheet", "Savings target", "What you'd like to save each month", `
-      <div class="seg segfull" id="asKind"><button data-k="pct">% of income</button><button data-k="amt">Dollar amount</button><button data-k="off">No target</button></div>
-      ${kind === "off" ? `<p class="rnote mute">Anticipated savings still shows, without a target to compare against.</p>`
-        : `<div class="svpart"><div class="svrow">${kind === "amt" ? `<span class="svd">$</span>` : ""}<input id="asIn" type="number" inputmode="decimal" min="0" step="${kind === "amt" ? 50 : 1}" value="${v}">${kind === "pct" ? `<span class="svd">%</span>` : ""}</div>
-        <div class="mute svhelp" id="asHelp"></div></div>`}
-      <div class="btns sheetbtns"><button class="primary" id="asSave">Save</button><button id="asCancel">Cancel</button></div>`);
-    $("asKind").querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.k === kind); b.onclick = () => { kind = b.dataset.k; draw(); }; });
-    const help = () => { if (!$("asHelp")) return; const n = posNum($("asIn").value);
-      $("asHelp").textContent = kind === "pct" ? (inc ? `${money(inc * n / 100)} of ${money(inc)} this month. 20% is a common goal.` : "20% is a common goal.") : inc && n ? `${pctOf(n, inc)} of this month's ${money(inc)} income.` : ""; };
-    if ($("asIn")) { $("asIn").oninput = help; help(); }
-    $("asCancel").onclick = () => closeLayer("sheet");
-    $("asSave").onclick = async () => {
-      let val;
-      if (kind === "off") val = { off: true };
-      else { const n = Math.round(posNum($("asIn").value) * 100) / 100; if (!n) return toast(kind === "pct" ? "Type a percent" : "Type an amount", true);
-        if (kind === "pct" && n > 100) return toast("Pick a percent up to 100", true); val = kind === "pct" ? { pct: n } : { amt: n }; }
-      $("asSave").disabled = true;
-      if (!(await saveSetting("savings_target", val))) { $("asSave").disabled = false; return; }
-      closeLayer("sheet"); renderAnt(); if (isAntOpen()) openAnt();
-      toast(kind === "off" ? "Savings target turned off" : `Savings target: ${kind === "pct" ? val.pct + "% of income" : money(val.amt) + " a month"}`);
-    };
-  };
-  draw();
 }
 
 /** This month's income: what's already in, plus the paychecks still expected before the month ends. */
