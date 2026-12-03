@@ -1729,9 +1729,31 @@ function layoutOverview() {
   $("swipeDots").querySelectorAll("button").forEach(b => b.onclick = () => slideTo(+b.dataset.i, true));
   requestAnimationFrame(() => { Object.values(S.charts).forEach(c => { if (c.canvas.offsetParent) { c.resize(); c.update("none"); } }); if (mob) slideTo(store.get("hr_slide") || 0, false); });
 }
-function slideTo(i, smooth) { const sw = $("swipe"), c = sw.children[i]; if (!c) return; sw.scrollTo({ left: c.offsetLeft - (sw.clientWidth - c.offsetWidth) / 2, behavior: smooth ? "smooth" : "auto" }); markDot(i); }
+// The cards loop: the DOM order is turned so the card in view always has a neighbor on each side,
+// so swiping past the last card lands on the first and back from the first lands on the last.
+// Dots and hr_slide use the card's own place in SLIDES, not its place in the row.
+function swCur() { const sw = $("swipe"), r = sw.getBoundingClientRect(), mid = r.left + r.width / 2; let best = null, bd = Infinity;
+  for (const c of sw.children) { const q = c.getBoundingClientRect(), d = Math.abs(q.left + q.width / 2 - mid); if (d < bd) { bd = d; best = c; } } return best; }
+function swCenter(c, smooth) { const sw = $("swipe"), r = sw.getBoundingClientRect(), q = c.getBoundingClientRect();
+  sw.scrollTo({ left: sw.scrollLeft + (q.left + q.width / 2) - (r.left + r.width / 2), behavior: smooth ? "smooth" : "auto" }); }
+const swIdx = c => SLIDES.findIndex(x => x.card === c);
+function swRebalance() { const sw = $("swipe"), n = sw.children.length; if (!MQ.matches || n < 3 || S._swTouch) return;
+  const c = swCur(); if (!c) return; const p = [...sw.children].indexOf(c);
+  if (p === 0) sw.insertBefore(sw.lastElementChild, sw.firstElementChild);
+  else if (p === n - 1) sw.appendChild(sw.firstElementChild);
+  else return;
+  swCenter(c, false); }
+function slideTo(i, smooth) { const sw = $("swipe"), c = SLIDES[i] && SLIDES[i].card; if (!c || c.parentNode !== sw) return;
+  if (!smooth) { while (sw.children.length > 2 && sw.children[1] !== c) sw.appendChild(sw.firstElementChild); }
+  swCenter(c, smooth); markDot(i); }
 function markDot(i) { $("swipeDots").querySelectorAll("button").forEach((b, j) => b.classList.toggle("on", j === i)); }
-$("swipe").addEventListener("scroll", () => { if (S._swRaf) return; S._swRaf = requestAnimationFrame(() => { S._swRaf = 0; const sw = $("swipe"), w = sw.children[0] ? sw.children[0].offsetWidth + 8 : 1, i = Math.round(sw.scrollLeft / w); markDot(i); store.set("hr_slide", i); }); }, { passive: true });
+$("swipe").addEventListener("scroll", () => {
+  clearTimeout(S._swIdle); S._swIdle = setTimeout(swRebalance, 160);
+  if (S._swRaf) return; S._swRaf = requestAnimationFrame(() => { S._swRaf = 0; const i = swIdx(swCur()); if (i < 0) return; markDot(i); store.set("hr_slide", i); }); }, { passive: true });
+$("swipe").addEventListener("scrollend", () => { clearTimeout(S._swIdle); swRebalance(); });
+["touchstart", "touchend", "touchcancel"].forEach(t => $("swipe").addEventListener(t, e => {
+  S._swTouch = e.type === "touchstart" && e.touches.length > 0;
+  if (!S._swTouch) { clearTimeout(S._swIdle); S._swIdle = setTimeout(swRebalance, 160); } }, { passive: true }));
 // A quick swipe across a chart moves to the next card; press and hold first, then slide, to scrub the chart instead.
 (() => { const sw = $("swipe"); let t0 = 0, scrub = false, first = true;
   sw.addEventListener("touchstart", e => { t0 = Date.now(); first = true; scrub = false; }, { passive: true });
