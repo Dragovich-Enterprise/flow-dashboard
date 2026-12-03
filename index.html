@@ -1739,6 +1739,7 @@ function swCenter(c, smooth) { const sw = $("swipe"), r = sw.getBoundingClientRe
 const swIdx = c => SLIDES.findIndex(x => x.card === c);
 function swRebalance() { const sw = $("swipe"), n = sw.children.length; if (!MQ.matches || n < 3 || S._swTouch) return;
   const c = swCur(); if (!c) return; const p = [...sw.children].indexOf(c);
+  store.set("hr_slide", swIdx(c));
   if (p === 0) sw.insertBefore(sw.lastElementChild, sw.firstElementChild);
   else if (p === n - 1) sw.appendChild(sw.firstElementChild);
   else return;
@@ -1749,15 +1750,20 @@ function slideTo(i, smooth) { const sw = $("swipe"), c = SLIDES[i] && SLIDES[i].
 function markDot(i) { $("swipeDots").querySelectorAll("button").forEach((b, j) => b.classList.toggle("on", j === i)); }
 $("swipe").addEventListener("scroll", () => {
   clearTimeout(S._swIdle); S._swIdle = setTimeout(swRebalance, 120);
-  if (S._swRaf) return; S._swRaf = requestAnimationFrame(() => { S._swRaf = 0; const i = swIdx(swCur()); if (i < 0) return; markDot(i); store.set("hr_slide", i); }); }, { passive: true });
+  if (S._swRaf) return; S._swRaf = requestAnimationFrame(() => { S._swRaf = 0; const i = swIdx(swCur()); if (i < 0) return; markDot(i); }); }, { passive: true });
 $("swipe").addEventListener("scrollend", () => { clearTimeout(S._swIdle); swRebalance(); });
 ["touchstart", "touchend", "touchcancel"].forEach(t => $("swipe").addEventListener(t, e => {
   S._swTouch = e.type === "touchstart" && e.touches.length > 0;
   if (!S._swTouch) { clearTimeout(S._swIdle); S._swIdle = setTimeout(swRebalance, 120); } }, { passive: true }));
 // A quick swipe across a chart moves to the next card; press and hold first, then slide, to scrub the chart instead.
-(() => { const sw = $("swipe"); let t0 = 0, scrub = false, first = true;
-  sw.addEventListener("touchstart", e => { t0 = Date.now(); first = true; scrub = false; }, { passive: true });
-  sw.addEventListener("touchmove", e => { if (first) { first = false; scrub = e.target.tagName === "CANVAS" && Date.now() - t0 > 220; } if (scrub && e.cancelable) e.preventDefault(); }, { passive: false });
+(() => { const sw = $("swipe"); let hold = 0, first = true;
+  const off = () => { clearTimeout(hold); S._scrub = false; };
+  sw.addEventListener("touchstart", e => { off(); first = true; const cv = e.target, p = e.touches[0];
+    if (cv.tagName !== "CANVAS" || e.touches.length > 1) return;
+    hold = setTimeout(() => { if (!first) return; S._scrub = true; // held still: show the value under the finger
+      try { cv.dispatchEvent(new PointerEvent("pointermove", { clientX: p.clientX, clientY: p.clientY, bubbles: true, pointerType: "touch" })); } catch (x) {} }, 220); }, { passive: true });
+  sw.addEventListener("touchmove", e => { if (first) { first = false; if (!S._scrub) clearTimeout(hold); } if (S._scrub && e.cancelable) e.preventDefault(); }, { passive: false });
+  sw.addEventListener("touchend", off, { passive: true }); sw.addEventListener("touchcancel", off, { passive: true });
 })();
 MQ.addEventListener ? MQ.addEventListener("change", layoutOverview) : MQ.addListener(layoutOverview);
 layoutOverview();
@@ -2393,6 +2399,10 @@ const CROSSHAIR = { id: "crosshair", afterDatasetsDraw(c) {
   if (c.config.type !== "line") return; const a = c.tooltip && c.tooltip.getActiveElements && c.tooltip.getActiveElements(); if (!a || !a.length) return;
   const x = a[0].element.x, { top, bottom } = c.chartArea, g = c.ctx; g.save(); g.beginPath(); g.moveTo(x, top); g.lineTo(x, bottom);
   g.lineWidth = 1; g.strokeStyle = CC().cross; g.setLineDash([3, 3]); g.stroke(); g.restore(); } };
+/** Phone Home swipe row: the charts ignore a passing finger, so a swipe starts without redrawing a chart or its headline.
+ *  Press and hold (S._scrub) hands the finger back to the chart; a plain tap still arrives as a click. */
+const SWIPE_QUIET = { id: "swipeQuiet", beforeEvent(c, a) { const t = a.event.type;
+  if (S._scrub || t === "click" || t === "mouseout" || !MQ.matches || !c.canvas.closest("#swipe")) return; return false; } };
 /** Doughnut centre: total, or the slice under the finger / mouse. */
 /** A color from the current light/dark theme, for things drawn on a canvas (CSS variables don't reach canvas text). */
 const themeVar = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -2461,7 +2471,7 @@ function chart(id, cfg) {
   Chart.defaults.plugins.tooltip.animation = false; Chart.defaults.plugins.tooltip.caretPadding = 8; Chart.defaults.plugins.tooltip.boxPadding = 4;
   const pal = CC();
   Chart.defaults.plugins.tooltip.titleFont = { weight: "600" }; Chart.defaults.plugins.tooltip.footerFont = { weight: "500" }; Chart.defaults.plugins.tooltip.footerColor = pal.tipFoot;
-  if (!Chart.registry.plugins.get("crosshair")) Chart.register(CROSSHAIR, CENTER_TEXT);
+  if (!Chart.registry.plugins.get("crosshair")) Chart.register(CROSSHAIR, CENTER_TEXT, SWIPE_QUIET);
   // dark mode: a lighter tooltip with an edge, so it doesn't melt into the card behind it
   Chart.defaults.plugins.tooltip.backgroundColor = pal.tip; Chart.defaults.plugins.tooltip.borderColor = pal.tipLine; Chart.defaults.plugins.tooltip.borderWidth = dk ? 1 : 0;
   Chart.defaults.plugins.tooltip.padding = 10; Chart.defaults.plugins.tooltip.cornerRadius = 8;
@@ -2469,7 +2479,7 @@ function chart(id, cfg) {
   const cv0 = $(id); if (!cv0._peek) { cv0._peek = 1;
     cv0.addEventListener("pointerdown", e => { S._pd = { t: Date.now(), x: e.clientX, y: e.clientY, moved: false }; });
     cv0.addEventListener("pointermove", e => { const p = S._pd; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) p.moved = true; });
-    const reset = () => { const ch = Object.values(S.charts).find(x => x.canvas === cv0); if (!ch) return; ch.setActiveElements([]); ch.tooltip.setActiveElements([], { x: 0, y: 0 }); ch.update("none");
+    const reset = () => { const ch = Object.values(S.charts).find(x => x.canvas === cv0); if (!ch || (!ch.getActiveElements().length && !ch.tooltip.getActiveElements().length)) return; ch.setActiveElements([]); ch.tooltip.setActiveElements([], { x: 0, y: 0 }); ch.update("none");
       if (HERO_SCRUB[id] && id !== "cTrend" && id !== "cStack") HERO_SCRUB[id](null); };
     cv0.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") setTimeout(reset, 0); });
     cv0.addEventListener("pointercancel", reset); cv0.addEventListener("pointerleave", reset); }
