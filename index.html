@@ -328,7 +328,8 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
 .fsrange::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--card);border:2px solid var(--accent);cursor:pointer}
 .fschips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.fschips .chip,#fsTChip .chip{border:1px solid var(--line2);background:var(--card);cursor:pointer}#fsTChip{display:contents}
 .fsmsg{font-size:14px;line-height:1.5;margin:10px 0 12px}.fsbtns{margin-bottom:6px}.fsbtns button[disabled]{opacity:1;cursor:default}
-.ivtop{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}.ivv{font-size:30px;font-weight:700;letter-spacing:-.02em}.ivch{font-size:14px;font-weight:600}
+.ivtop{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}.ivv{font-size:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.ivch{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}.ivamt{display:inline-block}
+.nwch{font-weight:600;align-self:center;font-variant-numeric:tabular-nums}.nwch .nwwhen{font-weight:400}.nwamt{display:inline-block}.nwjoin{flex-basis:100%;font-size:12.5px;font-variant-numeric:tabular-nums}.ivjoin{font-size:12.5px}
 .ivchart{height:190px;margin-top:10px}.ivfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}.ivkey{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
 .ivdash{display:inline-block;width:18px;border-top:2px dashed var(--line2)}
 .ivgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}.ivgrid:empty{display:none}.ivgrid div{background:var(--soft);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}
@@ -629,8 +630,8 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
   .hero .l,.hero .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hero .l{font-size:13px;color:var(--mute)}
   .hero .v{font-size:36px;font-weight:700;letter-spacing:-.025em;line-height:1.1;margin-top:3px;font-variant-numeric:tabular-nums}
-  .hero .s{font-size:12px;color:var(--mute);margin-top:3px}
-  .hero .st{display:flex;gap:8px;align-items:center;font-size:13px;line-height:1.3;color:#57534E;max-width:46%;margin-top:6px}
+  .hero .s{font-size:12px;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums}
+  .hero .st{display:flex;gap:8px;align-items:center;font-size:13px;line-height:1.3;color:#57534E;max-width:46%;margin-top:6px;font-variant-numeric:tabular-nums}
   .hero .st i{flex:0 0 26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700;border:2px solid currentColor}
   .hero .st.ok i{color:var(--accent)}.hero .st.bad i{color:var(--bad)}
   .cfoot{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);margin:auto -16px -16px;padding:13px 16px;font-weight:500;font-size:15px;cursor:pointer}
@@ -2394,6 +2395,25 @@ $("cardFlow").onclick = () => drillTx("Money in and out", rangeSub(), () => rang
 $("cardNet").onclick = netWorthBreakdown;
 $("addManual").onclick = () => editManual(null);
 
+/** Phone chart headlines are rewritten for each day as a finger slides along the chart. So the text doesn't shift as a number
+ *  gains or loses a digit, each piece keeps the width of its widest version across the whole range shown. Digits all take one
+ *  width (tabular-nums), so only a few shapes need measuring: every digit reads as 0. Returns the widest and tallest of
+ *  `texts` drawn with class `cls` inside `host` (so they get its font), at `width` px wide if given, else on one line.
+ *  { w: 0 } while host isn't on screen (a hidden tab): the caller measures again next time. */
+function measureText(host, cls, texts, width) {
+  if (!host || !host.isConnected || !host.getClientRects().length) return { w: 0, h: 0 };
+  const shapes = [...new Set(texts.filter(t => t != null && t !== "").map(t => String(t).replace(/\d/g, "0")))];
+  if (!shapes.length) return { w: 0, h: 0 };
+  const box = document.createElement("div");
+  box.style.cssText = "position:absolute;left:0;top:0;width:max-content;visibility:hidden;pointer-events:none";
+  shapes.forEach(t => { const d = document.createElement("div"); d.className = cls; d.textContent = t;
+    d.style.cssText = width ? `display:block;width:${width}px;max-width:none;min-height:0;margin:0` : "display:block;width:max-content;max-width:none;white-space:nowrap;overflow:visible;margin:0"; box.appendChild(d); });
+  host.appendChild(box); let w = 0, h = 0;
+  for (const d of box.children) { const r = d.getBoundingClientRect(); w = Math.max(w, r.width); h = Math.max(h, r.height); }
+  box.remove(); return { w: Math.ceil(w), h: Math.ceil(h) };
+}
+/** min-width for a steady headline piece (never wider than its line). */
+const holdW = n => n ? `min-width:min(100%,${n}px)` : "";
 /** Vertical guide line under the finger / mouse on line charts. */
 const CROSSHAIR = { id: "crosshair", afterDatasetsDraw(c) {
   if (c.config.type !== "line") return; const a = c.tooltip && c.tooltip.getActiveElements && c.tooltip.getActiveElements(); if (!a || !a.length) return;
@@ -2656,13 +2676,25 @@ function drawNetWorth() {
   const labels = idx.map(i => all.labels[i]), vals = idx.map(i => all.vals[i]);
   const first = vals[0] || 0, last = vals[vals.length - 1] || 0, i0 = idx[0], aj = i => (all.adj[idx[i]] || 0) - (all.adj[i0] || 0);
   const rl = { "1w": "this week", "1m": "in the last month", "3m": "in 3 months", "6m": "in 6 months", "1y": "this year", all: `since ${all.start ? shortDate(all.start) : "the start"}` }[S.nwRange];
-  S.nwHead = i => { if (!vals.length) { $("nwHead").innerHTML = ""; return; }
-    const k = i == null ? vals.length - 1 : i, v = vals[k], c = v - first - aj(k), when = i == null ? rl : `${shortDate(labels[0])} to ${shortDate(labels[i])}`;
+  // the headline's pieces for day k of the range (scrub: a finger is on the chart), as plain text
+  const nwParts = (k, scrub) => { const v = vals[k], c = v - first - aj(k), when = scrub ? `${shortDate(labels[0])} to ${shortDate(labels[k])}` : rl;
     // accounts that joined in this stretch are left out of the change, and named so the step on the line makes sense
     const js = labels.length ? nwJoinsIn(all, labels[0], labels[k]) : [], jt = js.reduce((t, e) => t + e.amount, 0);
-    const jn = js.length === 1 ? `${esc(js[0].name)}, added ${shortDate(js[0].date)}` : `${js.reduce((t, e) => t + (e.n || 1), 0)} accounts added since ${shortDate(labels[0])}`;
-    $("nwHead").innerHTML = `<div><div class="v">${money(v)}</div></div><span class="${c >= 0 ? "pos" : "neg"} nwch" style="font-weight:600;align-self:center">${c >= 0 ? "▲" : "▼"} ${money(Math.abs(c))}${first > 0 && !js.length ? ` (${(c / first * 100).toFixed(1)}%)` : ""} <span class="mute" style="font-weight:400">${when}</span></span>`
-      + (js.length ? `<div class="mute nwjoin" style="flex-basis:100%;font-size:12.5px">Not counting ${money(Math.abs(jt))} from ${jn}</div>` : ""); };
+    const jn = js.length === 1 ? `${js[0].name}, added ${shortDate(js[0].date)}` : `${js.reduce((t, e) => t + (e.n || 1), 0)} accounts added since ${shortDate(labels[0])}`;
+    return { v: money(v), up: c >= 0, amt: `${c >= 0 ? "▲" : "▼"} ${money(Math.abs(c))}${first > 0 && !js.length ? ` (${(c / first * 100).toFixed(1)}%)` : ""}`, when,
+      join: js.length ? `Not counting ${money(Math.abs(jt))} from ${jn}` : "" }; };
+  // phone: each piece keeps its widest size over the range, and the "Not counting" line keeps its room, so sliding doesn't move anything
+  let nwFit = null;
+  const fit = () => { if (nwFit && nwFit.ok) return nwFit; const host = $("nwHead");
+    if (!isMobile() || !vals.length) return (nwFit = {});
+    const ps = vals.map((_, k) => nwParts(k, true)).concat(nwParts(vals.length - 1, false)), js = ps.map(p => p.join).filter(Boolean);
+    const v = measureText(host, "v", ps.map(p => p.v)), a = measureText(host, "nwch", ps.map(p => p.amt)), w = measureText(host, "nwch nwwhen", ps.map(p => p.when));
+    const j = js.length ? measureText(host, "nwjoin", js, host.clientWidth) : { h: 0 };
+    return (nwFit = v.w ? { ok: true, v: v.w, a: a.w, ch: a.w + w.w + 6, j: j.h } : {}); };
+  S.nwHead = i => { if (!vals.length) { $("nwHead").innerHTML = ""; return; }
+    const p = nwParts(i == null ? vals.length - 1 : i, i != null), f = fit();
+    $("nwHead").innerHTML = `<div style="${holdW(f.v)}"><div class="v">${p.v}</div></div><span class="${p.up ? "pos" : "neg"} nwch" style="${holdW(f.ch)}"><span class="nwamt" style="${holdW(f.a)}">${p.amt}</span> <span class="mute nwwhen">${esc(p.when)}</span></span>`
+      + (p.join || f.j ? `<div class="mute nwjoin"${f.j ? ` style="min-height:${f.j}px"` : ""}>${esc(p.join)}</div>` : ""); };
   S.nwHead(null);
   const invTotal = S.accts.filter(a => a.type === "investment").reduce((s, a) => s + Number(a.current_balance || 0), 0);
   const evs = all.events || [], evAt = Object.fromEntries(evs.map(e => [e.date, e]));
@@ -4073,9 +4105,17 @@ function drawAcctChart(a) {
   const f = dstr(dnum(todayISO()) - AC_RANGES[r]), from = f < s.start ? s.start : f, i0 = Math.max(0, s.days.indexOf(from));
   const days = s.days.slice(i0), vals = s.vals.slice(i0), first = vals[0], last = vals[vals.length - 1];
   const rl = r === "all" ? `since ${shortDate(s.start)}` : AC_RL[r], good = c => s.owed ? c <= 0 : c >= 0;
-  S.acHead = i => { const v = i == null ? last : vals[i], c = v - first;
-    $("acVal").textContent = money(v) + (s.owed ? " owed" : "");
-    $("acCh").innerHTML = `<span class="${good(c) ? "pos" : "neg"}">${c >= 0 ? "▲" : "▼"} ${money(Math.abs(c))}</span> <span class="mute">${i == null ? rl : esc(shortDate(days[i]))}</span>`; };
+  const acParts = i => { const v = i == null ? last : vals[i], c = v - first;
+    return { v: money(v) + (s.owed ? " owed" : ""), c, amt: `${c >= 0 ? "▲" : "▼"} ${money(Math.abs(c))}`, when: i == null ? rl : shortDate(days[i]) }; };
+  // phone: the value and the change keep their widest size over the range, so sliding doesn't move them
+  let acFit = null;
+  const fit = () => { if (acFit && acFit.ok) return acFit; if (!isMobile()) return (acFit = {});
+    const ps = vals.map((_, i) => acParts(i)).concat(acParts(null)), ch = $("acCh");
+    const v = measureText($("acVal").parentNode, "ivv", ps.map(p => p.v)), a = measureText(ch, "", ps.map(p => p.amt)), w = measureText(ch, "", ps.map(p => p.when));
+    return (acFit = v.w ? { ok: true, v: v.w, a: a.w, ch: a.w + w.w + 6 } : {}); };
+  S.acHead = i => { const p = acParts(i), f = fit();
+    $("acVal").textContent = p.v; $("acVal").style.cssText = holdW(f.v); $("acCh").style.cssText = holdW(f.ch);
+    $("acCh").innerHTML = `<span class="${good(p.c) ? "pos" : "neg"} ivamt" style="${holdW(f.a)}">${p.amt}</span> <span class="mute">${esc(p.when)}</span>`; };
   S.acHead(null);
   const line = isDark() ? "#2DD4BF" : "#0D9488", long = days.length > 120;
   const lab = d => long ? new Date(d + "T12:00:00").toLocaleString("en-US", { month: "short" }) + " '" + d.slice(2, 4) : shortDate(d);
@@ -4510,12 +4550,22 @@ function drawInvPanel(o) {
   const F = invFlows(ser, from, days), first = vals[0] || 0, last = vals[vals.length - 1] || 0, rl = r === "all" ? `since ${monShort(start)}` : `in ${INV_RL[r]}`;
   // an account joining partway (no history before) isn't growth, so its value then is left out of the change
   const jAt = i => days.length ? joinSum(joins, days[0], days[i]) : 0, jAll = jAt(days.length - 1);
-  const head = i => { const k = i == null ? days.length - 1 : i, v = i == null ? last : vals[i], c = v - first - jAt(k);
+  const parts = i => { const k = i == null ? days.length - 1 : i, v = i == null ? last : vals[i], c = v - first - jAt(k);
     const js = days.length ? (joins || []).filter(j => j.d > days[0] && j.d <= days[k]) : [], jt = js.reduce((t, j) => t + j.v, 0);
-    const jn = js.length === 1 ? `${esc(js[0].name)}, added ${esc(shortDate(js[0].d))}` : `${js.length} accounts added since ${esc(shortDate(days[0]))}`;
-    $(ids.val).textContent = money(v);
-    $(ids.ch).innerHTML = days.length > 1 ? `<span class="${c >= 0 ? "pos" : "neg"}">${c >= 0 ? "▲" : "▼"} ${money(Math.abs(c))}</span> <span class="mute">${i == null ? rl : esc(shortDate(days[i]))}</span>`
-      + (js.length ? `<div class="mute ivjoin" style="font-size:12.5px;margin-top:2px">Not counting ${money(Math.abs(jt))} from ${jn}</div>` : "") : ""; };
+    const jn = js.length === 1 ? `${js[0].name}, added ${shortDate(js[0].d)}` : `${js.length} accounts added since ${shortDate(days[0])}`;
+    return { v: money(v), c, amt: `${c >= 0 ? "▲" : "▼"} ${money(Math.abs(c))}`, when: i == null ? rl : shortDate(days[i]), join: js.length ? `Not counting ${money(Math.abs(jt))} from ${jn}` : "" }; };
+  // phone: the value, the change and the "Not counting" line keep their widest size over the range, so sliding doesn't move them
+  let ivFit = null;
+  const fit = () => { if (ivFit && ivFit.ok) return ivFit; if (!isMobile() || days.length < 2) return (ivFit = {});
+    const ps = vals.map((_, i) => parts(i)).concat(parts(null)), ch = $(ids.ch), js = ps.map(p => p.join).filter(Boolean);
+    const v = measureText($(ids.val).parentNode, "ivv", ps.map(p => p.v)), a = measureText(ch, "", ps.map(p => p.amt)), w = measureText(ch, "", ps.map(p => p.when));
+    const jw = js.length ? measureText(ch, "ivjoin", js) : { w: 0 }, row = ch.parentNode.clientWidth || 0, cw = Math.max(a.w + w.w + 6, jw.w);
+    const jh = js.length ? measureText(ch, "ivjoin", js, Math.min(cw, row || cw)) : { h: 0 };
+    return (ivFit = v.w ? { ok: true, v: v.w, a: a.w, ch: cw, j: jh.h } : {}); };
+  const head = i => { const p = parts(i), f = fit();
+    $(ids.val).textContent = p.v; $(ids.val).style.cssText = holdW(f.v); $(ids.ch).style.cssText = holdW(f.ch);
+    $(ids.ch).innerHTML = days.length > 1 ? `<span class="${p.c >= 0 ? "pos" : "neg"} ivamt" style="${holdW(f.a)}">${p.amt}</span> <span class="mute">${esc(p.when)}</span>`
+      + (p.join || f.j ? `<div class="mute ivjoin" style="font-size:12.5px;margin-top:2px${f.j ? `;min-height:${f.j}px` : ""}">${esc(p.join)}</div>` : "") : ""; };
   head(null); S[ids.hook] = head;
   const dk = document.documentElement.classList.contains("dark"), line = dk ? "#2DD4BF" : "#0D9488", showIn = F.known && Math.abs(F.put) >= 1;
   const jOn = {}; (joins || []).forEach(j => { if (j.d > days[0]) (jOn[j.d] = jOn[j.d] || []).push(j); });
