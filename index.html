@@ -1748,12 +1748,12 @@ function slideTo(i, smooth) { const sw = $("swipe"), c = SLIDES[i] && SLIDES[i].
   swCenter(c, smooth); markDot(i); }
 function markDot(i) { $("swipeDots").querySelectorAll("button").forEach((b, j) => b.classList.toggle("on", j === i)); }
 $("swipe").addEventListener("scroll", () => {
-  clearTimeout(S._swIdle); S._swIdle = setTimeout(swRebalance, 160);
+  clearTimeout(S._swIdle); S._swIdle = setTimeout(swRebalance, 120);
   if (S._swRaf) return; S._swRaf = requestAnimationFrame(() => { S._swRaf = 0; const i = swIdx(swCur()); if (i < 0) return; markDot(i); store.set("hr_slide", i); }); }, { passive: true });
 $("swipe").addEventListener("scrollend", () => { clearTimeout(S._swIdle); swRebalance(); });
 ["touchstart", "touchend", "touchcancel"].forEach(t => $("swipe").addEventListener(t, e => {
   S._swTouch = e.type === "touchstart" && e.touches.length > 0;
-  if (!S._swTouch) { clearTimeout(S._swIdle); S._swIdle = setTimeout(swRebalance, 160); } }, { passive: true }));
+  if (!S._swTouch) { clearTimeout(S._swIdle); S._swIdle = setTimeout(swRebalance, 120); } }, { passive: true }));
 // A quick swipe across a chart moves to the next card; press and hold first, then slide, to scrub the chart instead.
 (() => { const sw = $("swipe"); let t0 = 0, scrub = false, first = true;
   sw.addEventListener("touchstart", e => { t0 = Date.now(); first = true; scrub = false; }, { passive: true });
@@ -2473,7 +2473,9 @@ function chart(id, cfg) {
       if (HERO_SCRUB[id] && id !== "cTrend" && id !== "cStack") HERO_SCRUB[id](null); };
     cv0.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") setTimeout(reset, 0); });
     cv0.addEventListener("pointercancel", reset); cv0.addEventListener("pointerleave", reset); }
-  if (!RM) { const cv = $(id); cv.classList.remove("reveal", "pop"); void cv.offsetWidth; cv.classList.add(cfg.type === "doughnut" ? "pop" : "reveal"); } // CSS entrance, independent of Chart.js
+  if (!RM) { const cv = $(id); cv.classList.remove("reveal", "pop"); void cv.offsetWidth; cv.classList.add(cfg.type === "doughnut" ? "pop" : "reveal");
+    // drop the class once it has played: moving a Home chart card in the looping swipe row would otherwise replay it
+    cv.addEventListener("animationend", () => cv.classList.remove("reveal", "pop"), { once: true }); } // CSS entrance, independent of Chart.js
   setTimeout(() => { if (S.charts[id] === c && c.canvas && c.canvas.offsetParent) { c.resize(); c.update("none"); } }, 1000);
 }
 document.querySelectorAll("[data-nw]").forEach(b => b.onclick = () => {
