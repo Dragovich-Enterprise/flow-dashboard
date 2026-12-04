@@ -440,7 +440,14 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
 .fab:hover{background:var(--brand2)}
 .fab.off{transform:scale(0);opacity:0;pointer-events:none}
 .askfab{display:none;position:fixed;right:18px;bottom:calc(84px + var(--safe-b));z-index:60;width:52px;height:52px;border-radius:50%;padding:0;align-items:center;justify-content:center;background:var(--brand);color:#fff;border:0;box-shadow:0 6px 18px rgba(19,78,74,.32);transition:transform .18s var(--ease),opacity .18s}
-.askfab svg{width:24px;height:24px}.askfab.off{transform:scale(0);opacity:0;pointer-events:none}.askfab.tuck{transform:translateY(150%);opacity:0;pointer-events:none}
+.askfab svg{width:24px;height:24px}
+/* a small dot on the Ask button: pulsing while an answer is being written, steady when it's ready */
+#askBtn{position:relative}
+#askBtn.working::after,#askBtn.ready::after,.askfab.working::after,.askfab.ready::after{content:"";position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg);pointer-events:none}
+.askfab.working::after,.askfab.ready::after{top:2px;right:2px;width:11px;height:11px;background:#5EEAD4}
+#askBtn.working::after,.askfab.working::after{animation:askpulse 1.4s ease-in-out infinite}
+@keyframes askpulse{0%,100%{opacity:.3}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#askBtn.working::after,.askfab.working::after{animation:none;opacity:.6}}.askfab.off{transform:scale(0);opacity:0;pointer-events:none}.askfab.tuck{transform:translateY(150%);opacity:0;pointer-events:none}
 #bulk{position:fixed;left:50%;bottom:calc(20px + var(--safe-b));transform:translate(-50%,120%);z-index:75;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 10px 40px rgba(28,25,23,.18);transition:transform .3s var(--ease),visibility .3s;max-width:96vw}
 #bulk{visibility:hidden;pointer-events:none}#bulk.show{transform:translate(-50%,0);visibility:visible;pointer-events:auto}
 .sk{position:relative;overflow:hidden;color:transparent!important;background:var(--soft);border-radius:8px;min-width:90px;display:inline-block}
@@ -1317,7 +1324,7 @@ $("forgot").onclick = async () => {
   $("err").textContent = error ? error.message : "Check your email for a reset link.";
 };
 /** Sign out and leave nothing of this person's behind on the device (the next person may share the phone). */
-const PERSONAL_KEYS = ["hr_chat", "plaid_link_token", "plaid_link_item", "hr_lock", "hr_pk_offered", "hr_slide", "hr_hist_hide", "hr_recap_seen", "hr_invhist", "hr_inv_range", "hr_gi_hide", "hr_uptab"];
+const PERSONAL_KEYS = ["hr_chat", "plaid_link_token", "plaid_link_item", "hr_lock", "hr_pk_offered", "hr_slide", "hr_hist_hide", "hr_recap_seen", "hr_invhist", "hr_inv_range", "hr_gi_hide", "hr_uptab", "hr_pack_sig"];
 function forgetLocal() { PERSONAL_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); }
 const signOut = async () => {
   try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); const sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
@@ -1486,8 +1493,9 @@ async function load() {
   const last = S.accts.map(a => a.updated_at).filter(Boolean).sort().pop();
   $("lastSync").textContent = last ? "Synced " + timeAgo(last) : "";
   S.loaded = true;
+  // pick up an answer that was being written while the app was closed (before drawing, so a drawing hiccup can't stop it)
+  if (!S._aiLoaded) { S._aiLoaded = true; loadAi(); setAskCue(); if (S.chat.job) followJob(); }
   renderAll();
-  if (!S._aiLoaded) { S._aiLoaded = true; loadAi(); }
   const h = location.hash.slice(1); if (h && h !== S.tab && document.querySelector(`.pane#p-${h}`)) go(h);
   if (h === "review") goReview(); if (h === "recap") { history.replaceState(null, "", location.pathname + location.search); setTimeout(() => openRecap(), 400); } fabs();
   moveInk(); pollHistory(); loadInvHistory();
@@ -2169,6 +2177,90 @@ function renderAiSettings() {
   el.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
 }
 
+// ---------- answers that keep going after the app is closed ----------
+/** Everything the assistant's tools need, worked out here with the same code the app shows on screen, so the server can
+ *  answer a question even after the app is closed. Uploaded (to the person's own row) only when it changes. */
+function chatPack() {
+  const today = todayISO(), ms = [...S.months].sort(), cats = [...allCats(), "__OTHER"], names = {}, spend = {};
+  const nm = c => { if (c != null && !(c in names)) names[c] = pretty(c); };
+  cats.forEach(nm);
+  const tx = S.tx.map(t => { const c = eff(t), a = acctOf(t.account_id), tg = txTags(t).map(g => g.name); nm(c);
+    if (isSpendish(t)) { const m = t.date.slice(0, 7), b = spend[m] || (spend[m] = {}); b[c] = (b[c] || 0) + t.amount; }
+    return [t.transaction_id, t.date, tname(t), t.name || "", t.notes || "", Number(t.amount), c, t._k, a ? (a.nickname || a.name) : "Cash", tg.length ? tg : 0]; });
+  const mk = [...new Set([...ms, today.slice(0, 7)])].sort();   // this month too, even before its first transaction
+  return { v: 1, today, cats, names, budgets: budgetMap(), tx, month_list: ms, month_names: Object.fromEntries(mk.map(m => [m, monthLong(m)])),
+    months: Object.fromEntries(mk.map(m => [m, AI_TOOLS.month_summary({ month: m })])), blank_month: AI_TOOLS.month_summary({ month: "1900-01" }),
+    spend, history_starts: coverage().min || null,
+    budgets_status: AI_TOOLS.budgets_status(), recurring_bills: AI_TOOLS.recurring_bills(),
+    upcoming: AI_TOOLS.upcoming({ days: 60 }).events, accounts_and_net_worth: AI_TOOLS.accounts_and_net_worth() };
+}
+function hashStr(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + "." + str.length.toString(36); }
+/** Makes sure the server has today's numbers. Returns their signature, or null if they couldn't be saved. */
+async function uploadPack(force) {
+  const data = chatPack(), sig = hashStr(JSON.stringify(data)), uid = S.user && S.user.id, had = store.get("hr_pack_sig");
+  if (!force && had && had.u === uid && had.sig === sig) return sig;
+  const { error } = await db.from("ai_packs").upsert({ sig, data, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) return null;
+  store.set("hr_pack_sig", { u: uid, sig }); return sig;
+}
+/** Starts answering on the server. {job} when it's under way, {here} when the server can't (then the app answers itself). */
+async function startJob() {
+  for (let i = 0; i < 2; i++) {
+    const sig = await uploadPack(i > 0); if (!sig) return { here: true };
+    const r = await ai({ action: "chat_start", messages: recentMsgs(50, 120000), context: chatContext(), refs: S.chat.refs || null, pack_sig: sig });
+    if (r.error === "unknown action") return { here: true };
+    if (r.code !== "pack") return r;
+  }
+  return { error: "Couldn't reach the assistant. Check your connection and try again." };
+}
+/** Server refs win; any the app made meanwhile (for the weekly digest) get new numbers if theirs were taken. */
+function mergeRefs(sr) {
+  if (!sr || typeof sr !== "object") return; const mine = S.chat.refs || { n: 0, byId: {}, byRef: {} };
+  const out = { n: Number(sr.n) || 0, byId: { ...(sr.byId || {}) }, byRef: { ...(sr.byRef || {}) } };
+  Object.entries(mine.byId || {}).forEach(([id, k]) => { if (out.byId[id]) return;
+    if (!out.byRef[k]) { out.byId[id] = k; out.byRef[k] = id; out.n = Math.max(out.n, +String(k).slice(1) || 0); }
+    else { const k2 = "T" + (++out.n); out.byId[id] = k2; out.byRef[k2] = id; } });
+  S.chat.refs = out;
+}
+const chatOpen = () => !$("chat").classList.contains("hidden");
+/** The dot on the Ask buttons: pulsing while an answer is being written, steady when one is waiting to be read. */
+function setAskCue() {
+  const st = chatOpen() ? "" : S.chat.job ? "working" : S.chat.unseen ? "ready" : "";
+  ["askBtn", "askFab"].forEach(id => { const el = $(id); if (el) { el.classList.toggle("working", st === "working"); el.classList.toggle("ready", st === "ready"); } });
+}
+const jobStatus = () => S.chat.job ? (TOOL_LABEL[S.chat.liveLabel] || "Thinking") : null;
+let jobTimer = 0;
+/** Checks on the answer being written. Runs every second or so while the app is in front, and again whenever it comes back. */
+async function followJob() {
+  clearTimeout(jobTimer); const j = S.chat.job; if (!j || S._jobPeek) return;
+  S.chat.busy = true; $("chatSend").disabled = true; S._jobPeek = true;
+  let res; try { res = await db.from("ai_chat_jobs").select("status,label,out,refs,error,first_failed,updated_at").eq("id", j.id).maybeSingle(); } catch (e) { res = { error: e }; }
+  S._jobPeek = false; if (S.chat.job !== j) return;   // a new chat started meanwhile
+  const { data, error } = res;
+  if (error) { if (!document.hidden) jobTimer = setTimeout(followJob, 4000); return; }   // offline for a moment: try again
+  const stale = data && data.status === "working" && Date.now() - Date.parse(data.updated_at) > 180e3;
+  if (data && data.status === "working" && !stale) {
+    S.chat.live = Array.isArray(data.out) ? data.out : []; S.chat.liveLabel = data.label; mergeRefs(data.refs);
+    if (chatOpen()) renderChat(); setAskCue();
+    if (!document.hidden) jobTimer = setTimeout(followJob, 1200); return;
+  }
+  finishJob(data);
+}
+function finishJob(data) {
+  const open = chatOpen(); S.chat.job = null; S.chat.live = null; S.chat.liveLabel = null; S.chat.busy = false; $("chatSend").disabled = false;
+  if (data && data.status !== "cancelled") {
+    if (data.first_failed) { // nothing was answered: put the question back if they're looking, else say why
+      if (open) { const q = S.chat.msgs.pop(); S.chat.err = data.error; if (q && typeof q.content === "string" && !$("chatText").value) { $("chatText").value = q.content; autoGrow(); } }
+      else S.chat.msgs.push({ role: "assistant", content: [{ type: "text", text: data.error || "Sorry, I couldn't finish that one. Try asking again." }] });
+    } else { mergeRefs(data.refs); S.chat.msgs.push(...(Array.isArray(data.out) ? data.out : [])); if (data.status === "error" && data.error && open) S.chat.err = data.error; }
+  }
+  const last = S.chat.msgs[S.chat.msgs.length - 1];   // never end on a question or a tool reply
+  if (last && last.role === "user" && !(data && data.first_failed && open)) S.chat.msgs.push({ role: "assistant", content: [{ type: "text", text: "Sorry, I couldn't finish that one. Try asking again." }] });
+  S.chat.unseen = !open && !!data && data.status !== "cancelled";
+  saveChat(); setAskCue(); if (open) renderChat(); refreshAiUsage();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.chat && S.chat.job) followJob(); });
+
 // ---------- chat ----------
 S.chat = (() => { const c = store.get("hr_chat"); return c && Array.isArray(c.msgs) ? c : { msgs: [], applied: {} }; })();
 /** The newest part of the conversation that fits: always starts at one of the user's own questions, so no tool reply is cut from its call. */
@@ -2178,7 +2270,7 @@ function recentMsgs(max, maxBytes) {
   for (const k of starts) { i = k; if (m.length - k <= max && JSON.stringify(m.slice(k)).length <= maxBytes) break; }
   return m.slice(i);
 }
-const saveChat = () => store.set("hr_chat", { msgs: recentMsgs(40, 200000), applied: S.chat.applied, refs: S.chat.refs });
+const saveChat = () => store.set("hr_chat", { msgs: recentMsgs(40, 200000), applied: S.chat.applied, refs: S.chat.refs, job: S.chat.job || null, unseen: !!S.chat.unseen });
 function mdLite(t) {
   const lines = esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").split("\n"); let html = "", list = null;
   for (const ln of lines) { const li = ln.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)/);
@@ -2187,10 +2279,10 @@ function mdLite(t) {
   return html + (list ? `</${list}>` : "");
 }
 function renderChat(status) {
-  const log = $("chatLog"), out = [];
+  const log = $("chatLog"), out = []; status = status || jobStatus();
   if (!S.chat.msgs.length) out.push(`<div class="msg a"><p>Hi! Ask me anything about your money. I look up your real numbers before answering.</p></div>
     <div class="chatsug">${["How are we doing this month?", "Where can we cut back?", "What should my grocery budget be?", "What bills are coming up?", "Compare dining this month vs last"].map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`);
-  S.chat.msgs.forEach(m => {
+  [...S.chat.msgs, ...(S.chat.live || [])].forEach(m => {
     if (m.role === "user") { if (typeof m.content === "string") out.push(`<div class="msg u">${esc(m.content)}</div>`); return; }
     (m.content || []).forEach(b => {
       if (b.type === "text" && b.text.trim()) out.push(`<div class="msg a">${mdLite(b.text)}</div>`);
@@ -2235,13 +2327,14 @@ function txCard(b) {
   return `<div class="propose txp ${st ? "done" : ""}"><b class="ph">${plan.items.length} fix${plan.items.length === 1 ? "" : "es"} · ${total} transaction${total === 1 ? "" : "s"}</b>${rows}${foot}</div>`;
 }
 const fmtShort = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
-const findBlock = id => { for (const m of S.chat.msgs) if (m.role === "assistant") for (const b of m.content || []) if (b.id === id) return b; };
+const findBlock = id => { for (const m of [...S.chat.msgs, ...(S.chat.live || [])]) if (m.role === "assistant") for (const b of m.content || []) if (b.id === id) return b; };
 function openChat(prefill) {
-  $("chat").classList.remove("hidden"); if (isMobile()) document.body.style.overflow = "hidden"; S.chat.err = null; renderChat();
+  $("chat").classList.remove("hidden"); if (isMobile()) document.body.style.overflow = "hidden"; S.chat.err = null;
+  if (S.chat.unseen) { S.chat.unseen = false; saveChat(); } setAskCue(); renderChat(); if (S.chat.job) followJob();
   if (prefill != null) $("chatText").value = prefill; if (!isMobile() || prefill) setTimeout(() => $("chatText").focus(), 80);
   if (!S.aiStatus) loadAi();
 }
-function closeChat() { $("chat").classList.add("hidden"); document.body.style.overflow = ""; }
+function closeChat() { $("chat").classList.add("hidden"); document.body.style.overflow = ""; setAskCue(); }
 async function sendChat(text) {
   text = String(text || "").trim(); if (!text || S.chat.busy) return;
   if (!S.aiStatus || !S.aiStatus.configured) { await loadAi();
@@ -2249,6 +2342,15 @@ async function sendChat(text) {
   S.chat.busy = true; S.chat.err = null; $("chatSend").disabled = true; $("chatText").value = ""; autoGrow();
   // a pending unanswered budget card shouldn't block: just carry on the conversation
   S.chat.msgs.push({ role: "user", content: text }); renderChat("Thinking");
+  // the answer is written on the server, so it keeps going if the app is closed
+  let r; try { r = await startJob(); } catch (e) { r = { error: "Couldn't reach the assistant. Check your connection and try again." }; }
+  if (r && r.job) { S.chat.job = { id: r.job, at: Date.now() }; S.chat.live = []; saveChat(); setAskCue(); followJob(); return; }
+  if (r && r.here) return answerHere(text);
+  S.chat.err = (r && r.error) || "Couldn't reach the assistant. Check your connection and try again.";
+  S.chat.msgs.pop(); $("chatText").value = text; autoGrow(); S.chat.busy = false; $("chatSend").disabled = false; renderChat();
+}
+/** The app answers itself, step by step (used when the server can't take the question). Stops if the app is closed. */
+async function answerHere(text) {
   try {
     for (let i = 0; i < 8; i++) {
       const r = await ai({ action: "chat", messages: recentMsgs(50, 120000), context: chatContext() });
@@ -2274,7 +2376,8 @@ async function sendChat(text) {
 function autoGrow() { const t = $("chatText"); t.style.height = "auto"; t.style.height = Math.min(120, t.scrollHeight) + "px"; }
 $("askBtn").onclick = () => openChat(); $("askFab").onclick = () => openChat();
 $("chatClose").onclick = closeChat;
-$("chatNew").onclick = () => { S.chat = { msgs: [], applied: {} }; saveChat(); renderChat(); };
+$("chatNew").onclick = () => { const j = S.chat.job; if (j) ai({ action: "chat_cancel", id: j.id }); clearTimeout(jobTimer);
+  S.chat = { msgs: [], applied: {} }; $("chatSend").disabled = false; saveChat(); setAskCue(); renderChat(); };
 $("chatForm").onsubmit = e => { e.preventDefault(); sendChat($("chatText").value); };
 $("chatText").addEventListener("input", autoGrow);
 $("chatText").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !isMobile()) { e.preventDefault(); sendChat($("chatText").value); } });
@@ -5253,7 +5356,7 @@ async function doSync() {
 $("syncBtn").onclick = doSync; $("syncBtn2").onclick = doSync;
 $("resetBtn").onclick = async () => {
   if (!confirm("This disconnects all banks and clears pulled transactions. Budgets and goals are kept. Continue?")) return;
-  try { await fn({ action: "reset", confirm: "RESET" }); await load(); toast("Cleared. Now link each bank again."); startLink(false); } catch (e) { toast(e.message, true); }
+  try { await fn({ action: "reset", confirm: "RESET" }); if (S.user) db.from("ai_packs").delete().eq("user_id", S.user.id).then(() => {}, () => {}); try { localStorage.removeItem("hr_pack_sig"); } catch (e) {} await load(); toast("Cleared. Now link each bank again."); startLink(false); } catch (e) { toast(e.message, true); }
 };
 
 // ---------- CSV import ----------
