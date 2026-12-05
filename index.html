@@ -303,6 +303,21 @@ html,body,*{touch-action:manipulation}
 @media (min-width:761px){.chatin{border-radius:0 0 18px 18px}}
 .chatin textarea{flex:1;resize:none;max-height:120px;min-height:44px;padding:11px 12px;border-radius:14px;font-size:16px;line-height:1.35}
 .chatin button{width:44px;height:44px;border-radius:50%;padding:0;font-size:20px;flex:0 0 auto}
+.chatin{flex-wrap:wrap}
+.chatin .attach{width:34px;margin-right:-4px;background:none;border:0;box-shadow:none;color:var(--mute);display:flex;align-items:center;justify-content:center}
+.chatin .attach:hover{color:var(--accent-d);background:none}.chatin .attach:disabled{opacity:.4}
+.chatfiles{flex:1 0 100%;display:flex;gap:8px;overflow-x:auto;padding:2px 0 2px;scrollbar-width:none}
+.chatfiles[hidden]{display:none}.chatfiles::-webkit-scrollbar{display:none}
+.fchip{position:relative;flex:0 0 auto;height:56px;border-radius:12px;border:1px solid var(--line);background:var(--card2);display:flex;align-items:center;overflow:hidden;font-size:12.5px;line-height:1.25;color:var(--text)}
+.fchip img{width:56px;height:56px;object-fit:cover;display:block}
+.fchip .fn{display:flex;flex-direction:column;max-width:132px;padding:0 30px 0 10px}.fchip .fn b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fchip .fn span{color:var(--mute)}
+.fchip.wait{width:56px;justify-content:center;color:var(--mute)}.fchip.wait::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
+.chatin .fchip .x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:rgba(28,25,23,.6);color:#fff;border:0;font-size:15px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center}
+.msgfiles{align-self:flex-end;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:88%;margin-bottom:-4px}
+.msgfiles img{width:72px;height:72px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block}
+.msgfiles .fdoc{display:flex;align-items:center;gap:6px;max-width:220px;padding:8px 11px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:13px}
+.msgfiles .fdoc b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat.drop .chatlog{outline:2px dashed var(--accent);outline-offset:-8px}
 body.is-empty #p-overview > :not(#welcome):not(#installHint){display:none!important}
 body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!important}
 .welcome{border:1px solid var(--accent);background:linear-gradient(180deg,var(--mint),var(--card) 70%)}
@@ -1058,7 +1073,7 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
   <div class="chathead"><div><b>Ask Headroom</b><span class="mute" id="chatSub">Answers come from your own numbers</span></div>
     <div class="btns"><button class="mini" id="chatNew">New chat</button><button class="close" id="chatClose" aria-label="Close">×</button></div></div>
   <div class="chatlog" id="chatLog"></div>
-  <form class="chatin" id="chatForm"><textarea id="chatText" rows="1" placeholder="Ask about your money…" enterkeyhint="send"></textarea><button class="primary" id="chatSend" aria-label="Send">↑</button></form>
+  <form class="chatin" id="chatForm"><div class="chatfiles" id="chatFiles" hidden></div><button type="button" class="attach" id="chatAttach" aria-label="Attach a picture or file" title="Attach a screenshot, photo, PDF or CSV"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5l-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button><input type="file" id="chatFile" accept="image/*,application/pdf,.pdf,.csv,text/csv,.txt,text/plain" multiple hidden><textarea id="chatText" rows="1" placeholder="Ask about your money…" enterkeyhint="send"></textarea><button class="primary" id="chatSend" aria-label="Send">↑</button></form>
 </div>
 <div id="bulk"><span id="bulkN" class="mute">0 selected</span><select id="bulkCat"></select><button class="mini primary" id="bulkApply">Set category</button><button class="mini" id="bulkTag">Tag</button><button class="mini" id="bulkEx">Exclude</button><button class="mini" id="bulkIn">Include</button><button class="mini ghost" id="bulkDone">Done</button></div>
 
@@ -1874,7 +1889,7 @@ const txByRef = k => { const id = ((S.chat.refs || {}).byRef || {})[String(k).tr
 const COUNTED = { spend: "spending", refund: "refund", income: "income", transfer: "transfer", excluded: "excluded" };
 function txRow(t) { const a = acctOf(t.account_id), raw = t.name && t.name !== tname(t) ? t.name : undefined;
   const tg = txTags(t).map(g => g.name);
-  return { ref: refOf(t.transaction_id), date: t.date, name: tname(t), bank_description: raw, amount: r2(t.amount), category: pretty(eff(t)), counted_as: COUNTED[t._k] || t._k, account: a ? (a.nickname || a.name) : "Cash", tags: tg.length ? tg : undefined }; }
+  return { ref: refOf(t.transaction_id), date: t.date, name: tname(t), bank_description: raw, amount: r2(t.amount), category: pretty(eff(t)), counted_as: COUNTED[t._k] || t._k, account: a ? (a.nickname || a.name) : "Cash", tags: tg.length ? tg : undefined, pending: t.pending || undefined }; }
 function nwChange(days) { const s = nwSeries(false); if (!s.vals.length) return null; const i = Math.max(0, s.vals.length - 1 - days); return s.labels[i] >= s.start ? r0(nwDelta(s, i, s.vals.length - 1)) : null; }
 
 const AI_TOOLS = {
@@ -2186,9 +2201,9 @@ function chatPack() {
   cats.forEach(nm);
   const tx = S.tx.map(t => { const c = eff(t), a = acctOf(t.account_id), tg = txTags(t).map(g => g.name); nm(c);
     if (isSpendish(t)) { const m = t.date.slice(0, 7), b = spend[m] || (spend[m] = {}); b[c] = (b[c] || 0) + t.amount; }
-    return [t.transaction_id, t.date, tname(t), t.name || "", t.notes || "", Number(t.amount), c, t._k, a ? (a.nickname || a.name) : "Cash", tg.length ? tg : 0]; });
+    return [t.transaction_id, t.date, tname(t), t.name || "", t.notes || "", Number(t.amount), c, t._k, a ? (a.nickname || a.name) : "Cash", tg.length ? tg : 0, t.pending ? 1 : 0]; });
   const mk = [...new Set([...ms, today.slice(0, 7)])].sort();   // this month too, even before its first transaction
-  return { v: 1, today, cats, names, budgets: budgetMap(), tx, month_list: ms, month_names: Object.fromEntries(mk.map(m => [m, monthLong(m)])),
+  return { v: 2, today, cats, names, budgets: budgetMap(), tx, month_list: ms, month_names: Object.fromEntries(mk.map(m => [m, monthLong(m)])),
     months: Object.fromEntries(mk.map(m => [m, AI_TOOLS.month_summary({ month: m })])), blank_month: AI_TOOLS.month_summary({ month: "1900-01" }),
     spend, history_starts: coverage().min || null,
     budgets_status: AI_TOOLS.budgets_status(), recurring_bills: AI_TOOLS.recurring_bills(),
@@ -2207,7 +2222,7 @@ async function uploadPack(force) {
 async function startJob() {
   for (let i = 0; i < 2; i++) {
     const sig = await uploadPack(i > 0); if (!sig) return { here: true };
-    const r = await ai({ action: "chat_start", messages: recentMsgs(50, 120000), context: chatContext(), refs: S.chat.refs || null, pack_sig: sig });
+    const r = await ai({ action: "chat_start", messages: wireMsgs(50, 120000), context: chatContext(), refs: S.chat.refs || null, pack_sig: sig });
     if (r.error === "unknown action") return { here: true };
     if (r.code !== "pack") return r;
   }
@@ -2250,7 +2265,7 @@ function finishJob(data) {
   const open = chatOpen(); S.chat.job = null; S.chat.live = null; S.chat.liveLabel = null; S.chat.busy = false; $("chatSend").disabled = false;
   if (data && data.status !== "cancelled") {
     if (data.first_failed) { // nothing was answered: put the question back if they're looking, else say why
-      if (open) { const q = S.chat.msgs.pop(); S.chat.err = data.error; if (q && typeof q.content === "string" && !$("chatText").value) { $("chatText").value = q.content; autoGrow(); } }
+      if (open) { const q = S.chat.msgs.pop(); S.chat.err = data.error; if (q && typeof q.content === "string" && !$("chatText").value) putBack(q); }
       else S.chat.msgs.push({ role: "assistant", content: [{ type: "text", text: data.error || "Sorry, I couldn't finish that one. Try asking again." }] });
     } else { mergeRefs(data.refs); S.chat.msgs.push(...(Array.isArray(data.out) ? data.out : [])); if (data.status === "error" && data.error && open) S.chat.err = data.error; }
   }
@@ -2267,10 +2282,19 @@ S.chat = (() => { const c = store.get("hr_chat"); return c && Array.isArray(c.ms
 function recentMsgs(max, maxBytes) {
   const m = S.chat.msgs; let i = 0;
   const starts = m.map((x, k) => x.role === "user" && typeof x.content === "string" ? k : -1).filter(k => k >= 0);
-  for (const k of starts) { i = k; if (m.length - k <= max && JSON.stringify(m.slice(k)).length <= maxBytes) break; }
+  for (const k of starts) { i = k; if (m.length - k <= max && msgsSize(m.slice(k)) <= maxBytes) break; }
   return m.slice(i);
 }
-const saveChat = () => store.set("hr_chat", { msgs: recentMsgs(40, 200000), applied: S.chat.applied, refs: S.chat.refs, job: S.chat.job || null, unseen: !!S.chat.unseen });
+/** Size of messages, leaving out attached pictures' and PDFs' data (those are sized separately). */
+const msgsSize = l => l.reduce((n, x) => n + JSON.stringify(x.files ? { ...x, files: x.files.map(f => ({ ...f, data: undefined })) } : x).length, 0);
+/** What goes to the assistant: the newest attachments travel with their data, older ones as just their names. */
+function wireMsgs(max, maxBytes) {
+  let left = ATT.keep;
+  return recentMsgs(max, maxBytes).reverse().map(x => !x.files ? x : { ...x, files: x.files.map(f => f.data && left-- > 0 ? f : stripFile(f)) }).reverse();
+}
+const stripFile = f => { const { data, text, ...rest } = f; return rest; };
+// the saved copy keeps each attachment's name and small preview, never the file itself
+const saveChat = () => store.set("hr_chat", { msgs: recentMsgs(40, 200000).map(x => x.files ? { ...x, files: x.files.map(stripFile) } : x), applied: S.chat.applied, refs: S.chat.refs, job: S.chat.job || null, unseen: !!S.chat.unseen });
 function mdLite(t) {
   const lines = esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").split("\n"); let html = "", list = null;
   for (const ln of lines) { const li = ln.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)/);
@@ -2283,7 +2307,7 @@ function renderChat(status) {
   if (!S.chat.msgs.length) out.push(`<div class="msg a"><p>Hi! Ask me anything about your money. I look up your real numbers before answering.</p></div>
     <div class="chatsug">${["How are we doing this month?", "Where can we cut back?", "What should my grocery budget be?", "What bills are coming up?", "Compare dining this month vs last"].map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`);
   [...S.chat.msgs, ...(S.chat.live || [])].forEach(m => {
-    if (m.role === "user") { if (typeof m.content === "string") out.push(`<div class="msg u">${esc(m.content)}</div>`); return; }
+    if (m.role === "user") { if (typeof m.content === "string") { if (m.files && m.files.length) out.push(sentFilesHtml(m.files)); out.push(`<div class="msg u">${esc(m.content)}</div>`); } return; }
     (m.content || []).forEach(b => {
       if (b.type === "text" && b.text.trim()) out.push(`<div class="msg a">${mdLite(b.text)}</div>`);
       else if (b.type === "tool_use" && b.name === "propose_transaction_changes") out.push(txCard(b));
@@ -2335,26 +2359,36 @@ function openChat(prefill) {
   if (!S.aiStatus) loadAi();
 }
 function closeChat() { $("chat").classList.add("hidden"); document.body.style.overflow = ""; setAskCue(); }
+/** A question that couldn't be sent goes back in the box, with its attachments. */
+function putBack(q) {
+  $("chatText").value = q.asked === false ? "" : q.content; autoGrow();
+  if (q.files && q.files.every(f => f.data || f.text)) { S.chatFiles = q.files.map(f => ({ ...f })); renderFileChips(); }
+}
 async function sendChat(text) {
-  text = String(text || "").trim(); if (!text || S.chat.busy) return;
+  text = String(text || "").trim(); if (S.chat.busy) return;
+  if (S.chatFiles.some(f => f.wait)) return toast("Still getting your file ready…");
+  const files = S.chatFiles.filter(f => !f.wait); if (!text && !files.length) return;
   if (!S.aiStatus || !S.aiStatus.configured) { await loadAi();
     if (!S.aiStatus.configured) { S.chat.err = S.aiStatus.offline ? "Couldn't reach the assistant. Check your connection and try again." : "The assistant isn't set up yet. See More → Settings → AI assistant."; renderChat(); return; } }
   S.chat.busy = true; S.chat.err = null; $("chatSend").disabled = true; $("chatText").value = ""; autoGrow();
   // a pending unanswered budget card shouldn't block: just carry on the conversation
-  S.chat.msgs.push({ role: "user", content: text }); renderChat("Thinking");
+  const q = { role: "user", content: text || (files.length > 1 ? "What do these mean for my budget?" : "What does this mean for my budget?") };
+  if (!text) q.asked = false;
+  if (files.length) { q.files = files; S.chatFiles = []; renderFileChips(); }
+  S.chat.msgs.push(q); renderChat("Thinking");
   // the answer is written on the server, so it keeps going if the app is closed
   let r; try { r = await startJob(); } catch (e) { r = { error: "Couldn't reach the assistant. Check your connection and try again." }; }
   if (r && r.job) { S.chat.job = { id: r.job, at: Date.now() }; S.chat.live = []; saveChat(); setAskCue(); followJob(); return; }
-  if (r && r.here) return answerHere(text);
+  if (r && r.here) return answerHere();
   S.chat.err = (r && r.error) || "Couldn't reach the assistant. Check your connection and try again.";
-  S.chat.msgs.pop(); $("chatText").value = text; autoGrow(); S.chat.busy = false; $("chatSend").disabled = false; renderChat();
+  putBack(S.chat.msgs.pop()); S.chat.busy = false; $("chatSend").disabled = false; renderChat();
 }
 /** The app answers itself, step by step (used when the server can't take the question). Stops if the app is closed. */
-async function answerHere(text) {
+async function answerHere() {
   try {
     for (let i = 0; i < 8; i++) {
-      const r = await ai({ action: "chat", messages: recentMsgs(50, 120000), context: chatContext() });
-      if (r.error) { S.chat.err = r.error; if (i === 0) { S.chat.msgs.pop(); $("chatText").value = text; autoGrow(); } break; }
+      const r = await ai({ action: "chat", messages: wireMsgs(50, 120000), context: chatContext() });
+      if (r.error) { S.chat.err = r.error; if (i === 0) putBack(S.chat.msgs.pop()); break; }
       let content = r.content || [];
       if (r.stop_reason !== "tool_use") content = content.filter(b => b.type !== "tool_use");   // cut off mid-call: drop the unfinished call
       if (r.stop_reason === "max_tokens") content = [...content, { type: "text", text: "(That got long, so I stopped there. Ask me to continue.)" }];
@@ -2373,11 +2407,95 @@ async function answerHere(text) {
   if (last && last.role === "user" && Array.isArray(last.content)) S.chat.msgs.push({ role: "assistant", content: [{ type: "text", text: "Sorry, I couldn't finish that one. Try asking again." }] });
   S.chat.busy = false; $("chatSend").disabled = false; saveChat(); renderChat(); refreshAiUsage();
 }
+// ---------- attachments: screenshots, photos, PDFs and CSVs to ask about ----------
+// Pictures are shrunk on the phone to the most the assistant can read (2576 px on the long side, 4,784 picture tokens),
+// which keeps phone screenshots sharp enough to read and the upload small. Nothing is stored: a file goes with the
+// question, stays in this open chat for follow-ups, and the saved chat keeps only its name and a small preview.
+const ATT = { max: 4, keep: 6, edge: 2576, tokens: 4784, imgB64: 3.6e6, pdfBytes: 8e6, pdfPages: 20, textBytes: 2e6, textChars: 60000 };
+S.chatFiles = [];
+/** Largest size with the same shape that the assistant reads without shrinking it again. */
+function fitPicture(w, h) {
+  const fits = (a, b) => Math.ceil(a / 28) * 28 <= ATT.edge && Math.ceil(b / 28) * 28 <= ATT.edge && Math.ceil(a / 28) * Math.ceil(b / 28) <= ATT.tokens;
+  if (fits(w, h)) return [w, h];
+  if (h > w) { const [b, a] = fitPicture(h, w); return [a, b]; }
+  const asp = w / h; let lo = 1, hi = w;
+  while (lo + 1 < hi) { const mid = (lo + hi) >> 1; if (fits(mid, Math.max(1, Math.round(mid / asp)))) lo = mid; else hi = mid; }
+  return [lo, Math.max(1, Math.round(lo / asp))];
+}
+function loadPicture(file) {
+  return new Promise((ok, bad) => { const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); ok(img); }; img.onerror = () => { URL.revokeObjectURL(url); bad(new Error("That picture couldn't be opened.")); }; img.src = url; });
+}
+function drawJpeg(img, w, h, q) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);   // white behind see-through screenshots
+  return c.toDataURL("image/jpeg", q).split(",")[1];
+}
+const b64Of = buf => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const shortName = (f, fb) => String(f.name || fb).slice(0, 80);
+async function prepFile(file) {
+  const type = (file.type || "").toLowerCase(), name = file.name || "", ext = name.split(".").pop().toLowerCase();
+  if (type.startsWith("image/") || /^(heic|heif|jpe?g|png|webp|gif)$/.test(ext)) {
+    const img = await loadPicture(file); let [w, h] = fitPicture(img.naturalWidth, img.naturalHeight), q = .86, data = drawJpeg(img, w, h, q);
+    while (data.length > ATT.imgB64 && w > 400) { q = Math.max(.6, q - .1); if (q === .6) { w = Math.round(w * .8); h = Math.round(h * .8); } data = drawJpeg(img, w, h, q); }
+    const t = fitThumb(img.naturalWidth, img.naturalHeight);
+    return { kind: "image", name: shortName(file, "Picture"), type: "image/jpeg", data, thumb: "data:image/jpeg;base64," + drawJpeg(img, t[0], t[1], .7) };
+  }
+  if (type === "application/pdf" || ext === "pdf") {
+    if (file.size > ATT.pdfBytes) throw new Error("That PDF is too big. Attach one under 8 MB.");
+    const buf = await file.arrayBuffer(); let pages;
+    try { const lib = await pdfLib(), doc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise; pages = doc.numPages; doc.destroy(); }
+    catch (e) { throw new Error(e && e.name === "PasswordException" ? "That PDF is password-protected. Save a copy without a password and attach that." : "That PDF couldn't be opened."); }
+    if (pages > ATT.pdfPages) throw new Error(`That PDF has ${pages} pages. Attach one with ${ATT.pdfPages} or fewer.`);
+    return { kind: "pdf", name: shortName(file, "Document.pdf"), type: "application/pdf", data: b64Of(buf), pages };
+  }
+  if (/^(csv|txt|tsv)$/.test(ext) || type === "text/csv" || type === "text/plain") {
+    if (file.size > ATT.textBytes) throw new Error("That file is too big. Attach one under 2 MB.");
+    let text = await file.text(); const cut = text.length > ATT.textChars;
+    if (cut) text = text.slice(0, ATT.textChars);
+    return { kind: "text", name: shortName(file, "File.csv"), type: "text/plain", text, cut: cut || undefined };
+  }
+  throw new Error("I can read pictures, PDFs and CSV files.");
+}
+const okThumb = t => typeof t === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(t);
+const fitThumb = (w, h) => { const k = Math.min(1, 144 / Math.max(w, h)); return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))]; };
+async function addChatFiles(list) {
+  list = [...(list || [])]; if (!list.length) return;
+  const room = ATT.max - S.chatFiles.length;
+  if (room <= 0) return toast(`You can attach up to ${ATT.max} files to one question.`, true);
+  if (list.length > room) toast(`Only the first ${room} ${room === 1 ? "file was" : "files were"} added. Up to ${ATT.max} per question.`, true);
+  const slots = list.slice(0, room).map(file => { const f = { wait: true, id: Math.random().toString(36).slice(2) }; S.chatFiles.push(f); return [file, f]; });
+  renderFileChips();
+  await Promise.all(slots.map(async ([file, f]) => {
+    try { const done = await prepFile(file), i = S.chatFiles.indexOf(f); if (i >= 0) S.chatFiles[i] = done; }
+    catch (e) { S.chatFiles = S.chatFiles.filter(x => x !== f); toast((e && e.message) || "That file couldn't be added.", true); }
+    renderFileChips();
+  }));
+}
+function renderFileChips() {
+  const el = $("chatFiles"); if (!el) return; const l = S.chatFiles;
+  el.hidden = !l.length;
+  el.innerHTML = l.map((f, i) => f.wait ? `<div class="fchip wait" aria-label="Getting the file ready"></div>`
+    : `<div class="fchip">${f.kind === "image" ? `<img src="${esc(f.thumb)}" alt="">` : `<span class="fn"><b>${esc(f.name)}</b><span>${f.kind === "pdf" ? `PDF · ${f.pages} page${f.pages === 1 ? "" : "s"}` : "CSV / text"}</span></span>`}<button type="button" class="x" data-rmf="${i}" aria-label="Remove ${esc(f.name)}">×</button></div>`).join("");
+  el.querySelectorAll("[data-rmf]").forEach(b => b.onclick = () => { S.chatFiles.splice(+b.dataset.rmf, 1); renderFileChips(); });
+  $("chatAttach").disabled = l.length >= ATT.max;
+}
+function sentFilesHtml(files) {
+  return `<div class="msgfiles">${files.map(f => f.kind === "image" && okThumb(f.thumb) ? `<img src="${esc(f.thumb)}" alt="${esc(f.name)}">`
+    : `<span class="fdoc">${f.kind === "pdf" ? "📄" : "📊"} <b>${esc(f.name)}</b></span>`).join("")}</div>`;
+}
+$("chatAttach").onclick = () => $("chatFile").click();
+$("chatFile").onchange = e => { const l = [...e.target.files]; e.target.value = ""; addChatFiles(l); };
+// on a computer: paste a screenshot straight into the box, or drop files on the chat
+$("chatText").addEventListener("paste", e => { const l = [...((e.clipboardData && e.clipboardData.files) || [])]; if (l.length) { e.preventDefault(); addChatFiles(l); } });
+["dragenter", "dragover"].forEach(ev => $("chat").addEventListener(ev, e => { if ([...(e.dataTransfer && e.dataTransfer.types || [])].includes("Files")) { e.preventDefault(); $("chat").classList.add("drop"); } }));
+$("chat").addEventListener("dragleave", e => { if (!$("chat").contains(e.relatedTarget)) $("chat").classList.remove("drop"); });
+$("chat").addEventListener("drop", e => { if (!e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); $("chat").classList.remove("drop"); addChatFiles(e.dataTransfer.files); });
 function autoGrow() { const t = $("chatText"); t.style.height = "auto"; t.style.height = Math.min(120, t.scrollHeight) + "px"; }
 $("askBtn").onclick = () => openChat(); $("askFab").onclick = () => openChat();
 $("chatClose").onclick = closeChat;
 $("chatNew").onclick = () => { const j = S.chat.job; if (j) ai({ action: "chat_cancel", id: j.id }); clearTimeout(jobTimer);
-  S.chat = { msgs: [], applied: {} }; $("chatSend").disabled = false; saveChat(); setAskCue(); renderChat(); };
+  S.chat = { msgs: [], applied: {} }; S.chatFiles = []; renderFileChips(); $("chatSend").disabled = false; saveChat(); setAskCue(); renderChat(); };
 $("chatForm").onsubmit = e => { e.preventDefault(); sendChat($("chatText").value); };
 $("chatText").addEventListener("input", autoGrow);
 $("chatText").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !isMobile()) { e.preventDefault(); sendChat($("chatText").value); } });
