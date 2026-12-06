@@ -269,13 +269,32 @@ html,body,*{touch-action:manipulation}
 .rvpast{display:flex;flex-direction:column;gap:2px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}.inch+.rvpast,.rvfull>.rvpast:first-child{border-top:0}
 .rvpast .mute{font-size:12.5px}.rvpast span:last-child{font-size:14.5px;line-height:1.4}
 .rvback{background:none;border:0;padding:0 0 10px;color:var(--accent-d);font-weight:600;font-size:14px;cursor:pointer}
-.chat{position:fixed;inset:0;z-index:85;background:var(--bg);display:flex;flex-direction:column;animation:chatin .22s var(--ease)}
+.chat{position:fixed;inset:0;z-index:85;background:var(--bg);display:flex;flex-direction:column;animation:chatin .22s var(--ease);overflow:hidden}
 .chat.hidden{display:none}
 @keyframes chatin{from{transform:translateY(24px);opacity:0}}
 @media (min-width:761px){.chat{inset:auto 24px 24px auto;width:420px;height:min(680px,calc(100vh - 48px));border-radius:18px;border:1px solid var(--line);box-shadow:0 18px 50px rgba(28,25,23,.18)}}
 .chathead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:max(14px,env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid var(--line);background:var(--card)}
 @media (min-width:761px){.chathead{border-radius:18px 18px 0 0;padding-top:14px}}
-.chathead>div:first-child{display:flex;flex-direction:column;min-width:0}.chathead b{font-size:16px}.chathead .mute{font-size:12px}
+.chathead .cht{flex:1;display:flex;flex-direction:column;min-width:0}.chathead b{font-size:16px}.chathead .mute{font-size:12px}
+.chathead #chatSub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chathead .hbtn{width:38px;height:38px;flex:0 0 auto;margin-left:-6px;padding:0;border:0;background:none;box-shadow:none;color:var(--mute);display:flex;align-items:center;justify-content:center;border-radius:10px;position:relative}
+.chathead .hbtn svg{width:21px;height:21px}.chathead .hbtn:hover,.chathead .hbtn.on{color:var(--accent-d);background:var(--soft)}
+.chathead .hbtn.dot::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--card)}
+/* past chats: slides in over the conversation, under the header */
+.chathist{position:absolute;left:0;right:0;bottom:0;top:var(--chh,62px);z-index:2;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:6px 8px max(14px,env(safe-area-inset-bottom));transform:translateX(-100%);visibility:hidden;transition:transform .26s var(--ease),visibility 0s linear .26s;will-change:transform}
+.chathist.on{transform:none;visibility:visible;transition:transform .26s var(--ease)}
+@media (min-width:761px){.chathist{border-radius:0 0 18px 18px}}
+.hgrp{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);padding:12px 12px 4px}
+.hrow{display:flex;align-items:center;border-radius:12px;transition:background .15s,opacity .2s,transform .2s var(--ease)}
+.hrow.cur{background:var(--card);box-shadow:inset 3px 0 0 var(--accent)}.hrow.gone{opacity:0;transform:translateX(-14px)}
+@media (hover:hover){.hrow:hover{background:var(--card)}}
+.hrow .ho{flex:1;min-width:0;text-align:left;background:none;border:0;box-shadow:none;padding:10px 6px 10px 12px;display:flex;flex-direction:column;gap:2px;border-radius:12px;color:var(--text)}
+.hrow .ho b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hrow .ho span{font-size:12.5px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.hrow .ho span i{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:0 0 auto}.hrow .ho span i.w{animation:pulse 1s infinite alternate}
+.hrow .hx{width:40px;height:40px;flex:0 0 auto;padding:0;border:0;background:none;box-shadow:none;color:var(--mute);font-size:21px;line-height:1;border-radius:10px;opacity:.75}
+.hrow .hx:hover{opacity:1;color:var(--bad);background:var(--soft)}
+.hempty{color:var(--mute);text-align:center;padding:44px 24px;font-size:14.5px;line-height:1.5}
 .chathead .close{font-size:24px;line-height:1;padding:2px 10px}
 .chatlog{flex:1;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
 .msg{max-width:88%;padding:10px 13px;border-radius:16px;line-height:1.45;font-size:15px;word-wrap:break-word}
@@ -1070,9 +1089,10 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
 <button id="fab" class="fab off" title="Add a transaction" aria-label="Add a transaction">+</button>
 <button id="askFab" class="askfab off" title="Ask Headroom" aria-label="Ask Headroom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></button>
 <div id="chat" class="chat hidden" role="dialog" aria-label="Ask Headroom">
-  <div class="chathead"><div><b>Ask Headroom</b><span class="mute" id="chatSub">Answers come from your own numbers</span></div>
+  <div class="chathead"><button type="button" class="hbtn" id="chatHistBtn" aria-label="Past chats" title="Past chats" aria-expanded="false" aria-controls="chatHist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/></svg></button><div class="cht"><b>Ask Headroom</b><span class="mute" id="chatSub">Answers come from your own numbers</span></div>
     <div class="btns"><button class="mini" id="chatNew">New chat</button><button class="close" id="chatClose" aria-label="Close">×</button></div></div>
   <div class="chatlog" id="chatLog"></div>
+  <div class="chathist" id="chatHist" aria-hidden="true" aria-label="Past chats"><div id="chatHistList"></div></div>
   <form class="chatin" id="chatForm"><div class="chatfiles" id="chatFiles" hidden></div><button type="button" class="attach" id="chatAttach" aria-label="Attach a picture or file" title="Attach a screenshot, photo, PDF or CSV"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5l-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button><input type="file" id="chatFile" accept="image/*,application/pdf,.pdf,.csv,text/csv,.txt,text/plain" multiple hidden><textarea id="chatText" rows="1" placeholder="Ask about your money…" enterkeyhint="send"></textarea><button class="primary" id="chatSend" aria-label="Send">↑</button></form>
 </div>
 <div id="bulk"><span id="bulkN" class="mute">0 selected</span><select id="bulkCat"></select><button class="mini primary" id="bulkApply">Set category</button><button class="mini" id="bulkTag">Tag</button><button class="mini" id="bulkEx">Exclude</button><button class="mini" id="bulkIn">Include</button><button class="mini ghost" id="bulkDone">Done</button></div>
@@ -1339,7 +1359,7 @@ $("forgot").onclick = async () => {
   $("err").textContent = error ? error.message : "Check your email for a reset link.";
 };
 /** Sign out and leave nothing of this person's behind on the device (the next person may share the phone). */
-const PERSONAL_KEYS = ["hr_chat", "plaid_link_token", "plaid_link_item", "hr_lock", "hr_pk_offered", "hr_slide", "hr_hist_hide", "hr_recap_seen", "hr_invhist", "hr_inv_range", "hr_gi_hide", "hr_uptab", "hr_pack_sig"];
+const PERSONAL_KEYS = ["hr_chat", "hr_chats", "plaid_link_token", "plaid_link_item", "hr_lock", "hr_pk_offered", "hr_slide", "hr_hist_hide", "hr_recap_seen", "hr_invhist", "hr_inv_range", "hr_gi_hide", "hr_uptab", "hr_pack_sig"];
 function forgetLocal() { PERSONAL_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); }
 const signOut = async () => {
   try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); const sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
@@ -1492,7 +1512,7 @@ async function load() {
   try { const { data: adm } = await db.rpc("is_admin"); S.isAdmin = adm === true; } catch (e) { S.isAdmin = false; }
   // things saved on this device belong to whoever was signed in; a different person starts clean
   const uid = S.user && S.user.id, prev = store.get("hr_owner");
-  if (uid && prev && prev !== uid) { forgetLocal(); S.chat = { msgs: [], applied: {} }; }
+  if (uid && prev && prev !== uid) { forgetLocal(); S.chat = newChat(); S.hist = []; }
   if (uid && prev !== uid) store.set("hr_owner", uid);
   S.tx = tx.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
   // a disconnected bank's accounts stay for their history, but their last balances no longer count
@@ -1509,7 +1529,7 @@ async function load() {
   $("lastSync").textContent = last ? "Synced " + timeAgo(last) : "";
   S.loaded = true;
   // pick up an answer that was being written while the app was closed (before drawing, so a drawing hiccup can't stop it)
-  if (!S._aiLoaded) { S._aiLoaded = true; loadAi(); setAskCue(); if (S.chat.job) followJob(); }
+  if (!S._aiLoaded) { S._aiLoaded = true; loadAi(); setAskCue(); if (S.chat.job) followJob(); startHistory(); }
   renderAll();
   const h = location.hash.slice(1); if (h && h !== S.tab && document.querySelector(`.pane#p-${h}`)) go(h);
   if (h === "review") goReview(); if (h === "recap") { history.replaceState(null, "", location.pathname + location.search); setTimeout(() => openRecap(), 400); } fabs();
@@ -2219,29 +2239,31 @@ async function uploadPack(force) {
   store.set("hr_pack_sig", { u: uid, sig }); return sig;
 }
 /** Starts answering on the server. {job} when it's under way, {here} when the server can't (then the app answers itself). */
-async function startJob() {
+async function startJob(c) {
   for (let i = 0; i < 2; i++) {
     const sig = await uploadPack(i > 0); if (!sig) return { here: true };
-    const r = await ai({ action: "chat_start", messages: wireMsgs(50, 120000), context: chatContext(), refs: S.chat.refs || null, pack_sig: sig });
+    const r = await ai({ action: "chat_start", messages: wireMsgs(WIRE.max, WIRE.bytes, c), context: chatAgeNote(c) + chatContext(), refs: c.refs || null, pack_sig: sig });
     if (r.error === "unknown action") return { here: true };
     if (r.code !== "pack") return r;
   }
   return { error: "Couldn't reach the assistant. Check your connection and try again." };
 }
 /** Server refs win; any the app made meanwhile (for the weekly digest) get new numbers if theirs were taken. */
-function mergeRefs(sr) {
-  if (!sr || typeof sr !== "object") return; const mine = S.chat.refs || { n: 0, byId: {}, byRef: {} };
+function mergeRefs(sr, c = S.chat) {
+  if (!sr || typeof sr !== "object") return; const mine = c.refs || { n: 0, byId: {}, byRef: {} };
   const out = { n: Number(sr.n) || 0, byId: { ...(sr.byId || {}) }, byRef: { ...(sr.byRef || {}) } };
   Object.entries(mine.byId || {}).forEach(([id, k]) => { if (out.byId[id]) return;
     if (!out.byRef[k]) { out.byId[id] = k; out.byRef[k] = id; out.n = Math.max(out.n, +String(k).slice(1) || 0); }
     else { const k2 = "T" + (++out.n); out.byId[id] = k2; out.byRef[k2] = id; } });
-  S.chat.refs = out;
+  c.refs = out;
 }
 const chatOpen = () => !$("chat").classList.contains("hidden");
 /** The dot on the Ask buttons: pulsing while an answer is being written, steady when one is waiting to be read. */
 function setAskCue() {
-  const st = chatOpen() ? "" : S.chat.job ? "working" : S.chat.unseen ? "ready" : "";
+  const other = (S.hist || []).some(h => h.unseen && h.id !== S.chat.id);   // a new answer waiting in another chat
+  const st = chatOpen() ? "" : S.chat.job ? "working" : S.chat.unseen || other ? "ready" : "";
   ["askBtn", "askFab"].forEach(id => { const el = $(id); if (el) { el.classList.toggle("working", st === "working"); el.classList.toggle("ready", st === "ready"); } });
+  const hb = $("chatHistBtn"); if (hb) hb.classList.toggle("dot", other);
 }
 const jobStatus = () => S.chat.job ? (TOOL_LABEL[S.chat.liveLabel] || "Thinking") : null;
 let jobTimer = 0;
@@ -2250,7 +2272,7 @@ async function followJob() {
   clearTimeout(jobTimer); const j = S.chat.job; if (!j || S._jobPeek) return;
   S.chat.busy = true; $("chatSend").disabled = true; S._jobPeek = true;
   let res; try { res = await db.from("ai_chat_jobs").select("status,label,out,refs,error,first_failed,updated_at").eq("id", j.id).maybeSingle(); } catch (e) { res = { error: e }; }
-  S._jobPeek = false; if (S.chat.job !== j) return;   // a new chat started meanwhile
+  S._jobPeek = false; if (S.chat.job !== j) { if (S.chat.job) followJob(); return; }   // another chat was opened meanwhile
   const { data, error } = res;
   if (error) { if (!document.hidden) jobTimer = setTimeout(followJob, 4000); return; }   // offline for a moment: try again
   const stale = data && data.status === "working" && Date.now() - Date.parse(data.updated_at) > 180e3;
@@ -2261,26 +2283,35 @@ async function followJob() {
   }
   finishJob(data);
 }
-function finishJob(data) {
-  const open = chatOpen(); S.chat.job = null; S.chat.live = null; S.chat.liveLabel = null; S.chat.busy = false; $("chatSend").disabled = false;
+function finishJob(data, chat) {
+  const c = chat || S.chat, mine = c === S.chat, open = mine && chatOpen(); c.job = null; c.live = null; c.liveLabel = null;
+  if (mine) { c.busy = false; $("chatSend").disabled = false; }
   if (data && data.status !== "cancelled") {
     if (data.first_failed) { // nothing was answered: put the question back if they're looking, else say why
-      if (open) { const q = S.chat.msgs.pop(); S.chat.err = data.error; if (q && typeof q.content === "string" && !$("chatText").value) putBack(q); }
-      else S.chat.msgs.push({ role: "assistant", content: [{ type: "text", text: data.error || "Sorry, I couldn't finish that one. Try asking again." }] });
-    } else { mergeRefs(data.refs); S.chat.msgs.push(...(Array.isArray(data.out) ? data.out : [])); if (data.status === "error" && data.error && open) S.chat.err = data.error; }
+      if (open) { const q = c.msgs.pop(); c.err = data.error; if (q && typeof q.content === "string" && !$("chatText").value) putBack(q); }
+      else c.msgs.push({ role: "assistant", content: [{ type: "text", text: data.error || "Sorry, I couldn't finish that one. Try asking again." }] });
+    } else { mergeRefs(data.refs, c); c.msgs.push(...(Array.isArray(data.out) ? data.out : [])); if (data.status === "error" && data.error && open) c.err = data.error; }
   }
-  const last = S.chat.msgs[S.chat.msgs.length - 1];   // never end on a question or a tool reply
-  if (last && last.role === "user" && !(data && data.first_failed && open)) S.chat.msgs.push({ role: "assistant", content: [{ type: "text", text: "Sorry, I couldn't finish that one. Try asking again." }] });
-  S.chat.unseen = !open && !!data && data.status !== "cancelled";
-  saveChat(); setAskCue(); if (open) renderChat(); refreshAiUsage();
+  const last = c.msgs[c.msgs.length - 1];   // never end on a question or a tool reply
+  if (last && last.role === "user" && !(data && data.first_failed && open)) c.msgs.push({ role: "assistant", content: [{ type: "text", text: "Sorry, I couldn't finish that one. Try asking again." }] });
+  c.unseen = !open && !!data && data.status !== "cancelled";
+  if (mine) { saveChat(); if (open) renderChat(); } else { histPut(c); syncChat(c); }
+  setAskCue(); refreshAiUsage();
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && S.chat && S.chat.job) followJob(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { clearTimeout(syncTimer); if (S.chat) syncChat(S.chat); return; }   // save before the phone puts the app away
+  if (S.chat && S.chat.job) followJob(); if (S.user && S._aiLoaded) loadHist().then(settleOthers);
+});
 
 // ---------- chat ----------
-S.chat = (() => { const c = store.get("hr_chat"); return c && Array.isArray(c.msgs) ? c : { msgs: [], applied: {} }; })();
+const uid4 = () => crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & 15) >> (c / 4)).toString(16));
+const newChat = () => ({ id: uid4(), msgs: [], applied: {} });
+// the open chat (a copy stays on this device; every chat with a question in it is also kept in ai_chats, see "past chats")
+S.chat = (() => { const c = store.get("hr_chat"); if (!c || !Array.isArray(c.msgs)) return newChat(); if (!c.id) c.id = uid4(); if (!c.applied) c.applied = {}; return c; })();
+S.hist = (() => { const h = store.get("hr_chats"); return Array.isArray(h) ? h : []; })();
 /** The newest part of the conversation that fits: always starts at one of the user's own questions, so no tool reply is cut from its call. */
-function recentMsgs(max, maxBytes) {
-  const m = S.chat.msgs; let i = 0;
+function recentMsgs(max, maxBytes, msgs) {
+  const m = msgs || S.chat.msgs; let i = 0;
   const starts = m.map((x, k) => x.role === "user" && typeof x.content === "string" ? k : -1).filter(k => k >= 0);
   for (const k of starts) { i = k; if (m.length - k <= max && msgsSize(m.slice(k)) <= maxBytes) break; }
   return m.slice(i);
@@ -2288,13 +2319,190 @@ function recentMsgs(max, maxBytes) {
 /** Size of messages, leaving out attached pictures' and PDFs' data (those are sized separately). */
 const msgsSize = l => l.reduce((n, x) => n + JSON.stringify(x.files ? { ...x, files: x.files.map(f => ({ ...f, data: undefined })) } : x).length, 0);
 /** What goes to the assistant: the newest attachments travel with their data, older ones as just their names. */
-function wireMsgs(max, maxBytes) {
+function wireMsgs(max, maxBytes, c = S.chat) {
   let left = ATT.keep;
-  return recentMsgs(max, maxBytes).reverse().map(x => !x.files ? x : { ...x, files: x.files.map(f => f.data && left-- > 0 ? f : stripFile(f)) }).reverse();
+  return recentMsgs(max, maxBytes, compactMsgs(c)).reverse().map(x => !x.files ? x : { ...x, files: x.files.map(f => f.data && left-- > 0 ? f : stripFile(f)) }).reverse();
+}
+// How much of a conversation goes with each question. The last two questions go whole (with their lookups); older ones go
+// as just what was asked and answered, so a long or reopened chat stays cheap. If the assistant needs an old figure again
+// it looks it up fresh, which also keeps it from repeating numbers that have changed since.
+const WIRE = { full: 2, max: 40, bytes: 80000 };
+const noAnswer = () => ({ role: "assistant", content: [{ type: "text", text: "(No answer was given to that one.)" }] });
+function compactMsgs(c) {
+  const m = c.msgs, qs = m.map((x, k) => x.role === "user" && typeof x.content === "string" ? k : -1).filter(k => k >= 0);
+  if (qs.length <= WIRE.full) return m;
+  const cut = qs[qs.length - WIRE.full], out = [];
+  for (let k = 0; k < cut; k++) { const x = m[k];
+    if (x.role === "user") { if (typeof x.content !== "string") continue;   // a lookup's result: left out with its lookup
+      if (out.length && out[out.length - 1].role === "user") out.push(noAnswer()); out.push(x); continue; }
+    const text = (x.content || []).map(b => b.type === "text" ? b.text : b.type === "tool_use" ? proposalNote(b, c) : "").filter(t => t && t.trim()).join("\n\n");
+    if (!text) continue;
+    const prev = out[out.length - 1];
+    if (prev && prev.role === "assistant") prev.content = [{ type: "text", text: prev.content[0].text + "\n\n" + text }];
+    else out.push({ role: "assistant", content: [{ type: "text", text }] });
+  }
+  if (out.length && out[out.length - 1].role === "user") out.push(noAnswer());
+  return [...out, ...m.slice(cut)];
+}
+/** A change the assistant offered earlier, in a line, with what the person did about it. */
+function proposalNote(b, c) {
+  const a = (c.applied || {})[b.id], st = a && (a.state || a), did = st === "yes" ? "applied" : st === "undone" ? "applied, then undone" : st === "no" ? "declined" : "not answered";
+  const i = b.input || {};
+  if (b.name === "propose_budget_change") return `[I suggested setting the ${i.category} budget to $${Math.round(Number(i.new_amount) || 0)} a month: ${did}.]`;
+  if (b.name === "propose_transaction_changes") { const n = Array.isArray(i.changes) ? i.changes.length : Array.isArray(i.items) ? i.items.length : 0;
+    return `[I suggested ${n ? n + " " : ""}transaction change${n === 1 ? "" : "s"}: ${did}.]`; }
+  return "";
+}
+/** Tells the assistant when a chat is being picked back up on a later day, so it doesn't lean on old numbers. */
+function chatAgeNote(c) {
+  const qs = c.msgs.filter(m => m.role === "user" && typeof m.content === "string"); if (qs.length < 2) return "";
+  const t = qs[qs.length - 2].t || (c.at ? Date.parse(c.at) : 0); if (!t) return "";
+  const d = new Date(t), day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; if (day >= todayISO()) return "";
+  return `This conversation is being picked back up. The earlier questions were asked on ${d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" })}, so figures in the earlier answers were as of then. Look numbers up again rather than repeating old ones.\n`;
 }
 const stripFile = f => { const { data, text, ...rest } = f; return rest; };
+// ---------- past chats ----------
+// Every chat with a question in it is kept in ai_chats (each person sees only their own), so it can be reopened and
+// continued on the phone or the computer. Kept: the newest 50 chats, each up to its newest 200 messages.
+const HIST = { keep: 50, msgs: 200, bytes: 700000, title: 60 };
+function chatTitle(c) {
+  const q = (c.msgs || []).find(m => m.role === "user" && typeof m.content === "string"); if (!q) return "";
+  let t = String(q.asked === false && q.files && q.files.length ? q.files.map(f => f.name).join(", ") : q.content).replace(/\s+/g, " ").trim();
+  if (t.length > HIST.title) { t = t.slice(0, HIST.title - 1); const sp = t.lastIndexOf(" "); t = (sp > 30 ? t.slice(0, sp) : t).replace(/[\s,.;:!?-]+$/, "") + "…"; }
+  return t;
+}
 // the saved copy keeps each attachment's name and small preview, never the file itself
-const saveChat = () => store.set("hr_chat", { msgs: recentMsgs(40, 200000).map(x => x.files ? { ...x, files: x.files.map(stripFile) } : x), applied: S.chat.applied, refs: S.chat.refs, job: S.chat.job || null, unseen: !!S.chat.unseen });
+const chatRow = c => ({ id: c.id, title: c.title || chatTitle(c) || "New chat", msgs: recentMsgs(HIST.msgs, HIST.bytes, c.msgs).map(x => x.files ? { ...x, files: x.files.map(stripFile) } : x),
+  applied: c.applied || {}, refs: c.refs || null, job: c.job || null, unseen: !!c.unseen });
+const saveLocal = () => store.set("hr_chat", { ...chatRow(S.chat), at: S.chat.at || null, synced: S.chat.synced || null });
+const saveChat = () => { if (S.chat.msgs.length && !S.chat.title) S.chat.title = chatTitle(S.chat); saveLocal(); if (S.chat.msgs.length) { histPut(S.chat); queueSync(); } };
+let syncTimer = 0;
+const queueSync = () => { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncChat(S.chat), 700); };
+/** Saves one chat to the server if it changed since it was last saved. Quietly keeps the local copy if offline. */
+async function syncChat(c) {
+  if (!S.user || !c || !c.id || !c.msgs.length) return;
+  const row = chatRow(c), sig = hashStr(JSON.stringify(row)); if (c.synced === sig) return;
+  if (c._syncing) { c._again = true; return; } c._syncing = true;
+  try { const { data, error } = await db.from("ai_chats").upsert(row, { onConflict: "id" }).select("updated_at").maybeSingle();
+    if (!error && data) { c.at = data.updated_at; c.synced = sig; histPut(c); if (c === S.chat) saveLocal(); } } catch (e) {}
+  c._syncing = false; if (c._again) { c._again = false; syncChat(c); }
+}
+/** Updates one chat's line in the list kept on this device. */
+function histPut(c) {
+  if (!c.msgs.length) return; const e = { id: c.id, title: c.title || chatTitle(c) || "New chat", at: c.at || new Date().toISOString(), job: c.job || null, unseen: !!c.unseen };
+  S.hist = [e, ...(S.hist || []).filter(h => h.id !== c.id)].sort((a, b) => (b.at > a.at) - (b.at < a.at)).slice(0, HIST.keep);
+  store.set("hr_chats", S.hist);
+}
+/** The list of chats from the server (falls back to the copy on this device when offline). */
+async function loadHist() {
+  let rows = null;
+  try { const { data, error } = await db.from("ai_chats").select("id,title,updated_at,job,unseen").order("updated_at", { ascending: false }).limit(HIST.keep); if (!error && Array.isArray(data)) rows = data; } catch (e) {}
+  if (!rows) return false;
+  S.hist = rows.map(r => ({ id: r.id, title: r.title, at: r.updated_at, job: r.job || null, unseen: !!r.unseen }));
+  if (S.chat.msgs.length && !S.hist.some(h => h.id === S.chat.id) && !S.chat.at) histPut(S.chat);   // not saved yet (offline a moment ago)
+  store.set("hr_chats", S.hist); setAskCue(); return true;
+}
+async function fetchChat(id) {
+  try { const { data, error } = await db.from("ai_chats").select("id,title,msgs,applied,refs,job,unseen,updated_at").eq("id", id).maybeSingle(); if (error || !data) return null;
+    const c = { id: data.id, title: data.title, msgs: Array.isArray(data.msgs) ? data.msgs : [], applied: data.applied || {}, refs: data.refs || null, job: data.job || null, unseen: !!data.unseen, at: data.updated_at };
+    c.synced = hashStr(JSON.stringify(chatRow(c))); return c; } catch (e) { return null; }
+}
+/** Answers that finished in a chat that isn't open: put them into that chat (marked as new), or keep checking while they're written. */
+async function settleOthers() {
+  clearTimeout(S._histPoll);
+  const waiting = (S.hist || []).filter(h => h.job && h.job.id && h.id !== S.chat.id); if (!waiting.length) return;
+  let jobs; try { const { data, error } = await db.from("ai_chat_jobs").select("id,status,out,refs,error,first_failed,updated_at").in("id", waiting.map(h => h.job.id)); if (error) return; jobs = data || []; } catch (e) { return; }
+  let still = false;
+  for (const h of waiting) {
+    const d = jobs.find(j => j.id === h.job.id), stale = d && d.status === "working" && Date.now() - Date.parse(d.updated_at) > 180e3;
+    if (d && d.status === "working" && !stale) { still = true; continue; }
+    const c = await fetchChat(h.id); if (!c || !c.job || c.job.id !== h.job.id || c.id === S.chat.id) continue;
+    finishJob(d || null, c);
+  }
+  if (histOpen()) renderHist();
+  if (still) S._histPoll = setTimeout(() => { if (histOpen() || !document.hidden) settleOthers(); }, histOpen() ? 2500 : 8000);
+}
+function startHistory() { if (S.chat.msgs.length) syncChat(S.chat); loadHist().then(settleOthers); }
+const histOpen = () => $("chatHist").classList.contains("on");
+const histRow = id => [...document.querySelectorAll("#chatHistList .hrow")].find(r => r.dataset.hid === id) || null;
+function toggleHist(on) {
+  const p = $("chatHist"), b = $("chatHistBtn"); on = on == null ? !histOpen() : !!on; if (on === histOpen()) return;
+  if (on) { $("chat").style.setProperty("--chh", $("chat").querySelector(".chathead").offsetHeight + "px"); renderHist(); p.scrollTop = 0;
+    (async () => { await syncChat(S.chat); if (await loadHist()) { if (histOpen()) renderHist(); settleOthers(); } })(); }
+  else clearTimeout(S._histPoll);
+  p.classList.toggle("on", on); p.setAttribute("aria-hidden", on ? "false" : "true"); b.classList.toggle("on", on); b.setAttribute("aria-expanded", on ? "true" : "false");
+}
+function histWhen(iso) {
+  const d = new Date(iso), day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, t = new Date(), days = Math.round((Date.parse(todayISO() + "T12:00:00") - Date.parse(day + "T12:00:00")) / 864e5);
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  if (days <= 0) return ["Today", time]; if (days === 1) return ["Yesterday", time];
+  return [days < 7 ? "Past week" : days < 31 ? "Past month" : "Older", d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: d.getFullYear() === t.getFullYear() ? undefined : "numeric" })];
+}
+function renderHist() {
+  const el = $("chatHistList"), list = (S.hist || []).slice();
+  if (S.chat.msgs.length && !list.some(h => h.id === S.chat.id)) list.unshift({ id: S.chat.id, title: S.chat.title || chatTitle(S.chat), at: new Date().toISOString() });
+  if (!list.length) { el.innerHTML = `<div class="hempty">No past chats yet.<br>Each conversation you have will be kept here so you can pick it back up.</div>`; return; }
+  let grp = null; const out = [];
+  list.forEach(h => { const [g, when] = histWhen(h.at), cur = h.id === S.chat.id, job = cur ? S.chat.job : h.job;
+    if (g !== grp) { grp = g; out.push(`<div class="hgrp">${g}</div>`); }
+    const st = job ? `<i class="w"></i>Answering…` : h.unseen && !cur ? `<i></i>New answer · ${esc(when)}` : esc(when);
+    out.push(`<div class="hrow${cur ? " cur" : ""}" data-hid="${esc(h.id)}"><button type="button" class="ho" data-hopen="${esc(h.id)}"${cur ? ' aria-current="true"' : ""}><b>${esc(h.title || "New chat")}</b><span>${st}</span></button><button type="button" class="hx" data-hdel="${esc(h.id)}" aria-label="Delete this chat" title="Delete">×</button></div>`); });
+  el.innerHTML = out.join("");
+  el.querySelectorAll("[data-hopen]").forEach(b => b.onclick = () => switchChat(b.dataset.hopen));
+  el.querySelectorAll("[data-hdel]").forEach(b => b.onclick = () => deleteChat(b.dataset.hdel));
+}
+/** Leaves the open chat as it is (an answer being written keeps going and lands in that chat). */
+function leaveChat() {
+  clearTimeout(jobTimer); clearTimeout(syncTimer); const old = S.chat; old.busy = false; old.live = null; old.err = null;
+  if (old.msgs.length) { histPut(old); syncChat(old); }
+  if (old.job) setTimeout(settleOthers, 1500);   // its answer lands in it when done
+}
+function showChat(c) {
+  S.chat = c; c.err = null; c.busy = false; $("chatSend").disabled = false;
+  if (c.unseen) c.unseen = false; saveChat(); renderChat(); setAskCue(); if (c.job) followJob();
+}
+async function switchChat(id) {
+  if (id === S.chat.id) return toggleHist(false);
+  const row = histRow(id); if (row) row.style.opacity = ".55";
+  const c = await fetchChat(id); if (row) row.style.opacity = "";
+  if (!c) return toast("Couldn't open that chat. Check your connection and try again.", true);
+  leaveChat(); showChat(c); toggleHist(false);
+}
+function startNewChat() {
+  if (S.chat.msgs.length) { leaveChat(); S.chat = newChat(); }
+  S.chat.err = null; S.chatFiles = []; renderFileChips(); $("chatSend").disabled = !!S.chat.busy; saveChat(); setAskCue(); toggleHist(false); renderChat();
+  if (!isMobile()) setTimeout(() => $("chatText").focus(), 80);
+}
+async function deleteChat(id) {
+  const cur = id === S.chat.id, row = histRow(id);
+  const keep = cur ? { ...S.chat, msgs: S.chat.msgs.slice(), job: S.chat.job } : await fetchChat(id);
+  if (!keep) return toast("Couldn't delete that chat. Check your connection and try again.", true);
+  if (keep.at || !cur) { let ok = false; try { const { error } = await db.from("ai_chats").delete().eq("id", id); ok = !error; } catch (e) {}
+    if (!ok) return toast("Couldn't delete that chat. Check your connection and try again.", true); }
+  if (keep.job) ai({ action: "chat_cancel", id: keep.job.id });   // stop an answer still being written for it
+  S.hist = (S.hist || []).filter(h => h.id !== id); store.set("hr_chats", S.hist);
+  if (cur) { clearTimeout(jobTimer); clearTimeout(syncTimer); S.chat = newChat(); S.chatFiles = []; renderFileChips(); $("chatSend").disabled = false; saveChat(); renderChat(); }
+  setAskCue();
+  if (row) { row.classList.add("gone"); setTimeout(renderHist, RM ? 0 : 200); } else renderHist();
+  toast("Chat deleted", false, { label: "Undo", fn: () => restoreChat(keep) });
+}
+async function restoreChat(c) {
+  c.job = null; c.synced = null; c.at = null; c._syncing = false; c.busy = false; c.live = null;
+  const last = c.msgs[c.msgs.length - 1]; if (last && last.role === "user") c.msgs.push({ role: "assistant", content: [{ type: "text", text: "Sorry, I couldn't finish that one. Try asking again." }] });
+  await syncChat(c); if (!c.at) return toast("Couldn't bring that chat back.", true);
+  if (!S.chat.msgs.length) showChat(c);
+  await loadHist(); if (histOpen()) renderHist(); toast("Chat restored");
+}
+/** Picks up changes made to the open chat on another device (or its deletion there). */
+async function freshen() {
+  const c = S.chat; if (!S.user || !c.at || c.job || c.busy || c._syncing) return;
+  if (c.synced !== hashStr(JSON.stringify(chatRow(c)))) return;   // changes here not saved yet: this copy wins
+  let d; try { const r = await db.from("ai_chats").select("updated_at").eq("id", c.id).maybeSingle(); if (r.error) return; d = r.data; } catch (e) { return; }
+  if (S.chat !== c || c.busy || c.job) return;
+  if (!d) { S.chat = newChat(); saveChat(); renderChat(); return; }   // deleted on another device
+  if (Date.parse(d.updated_at) <= Date.parse(c.at)) return;
+  const n = await fetchChat(c.id); if (n && S.chat === c && !c.busy && !c.job) showChat(n);
+}
 function mdLite(t) {
   const lines = esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").split("\n"); let html = "", list = null;
   for (const ln of lines) { const li = ln.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)/);
@@ -2304,6 +2512,7 @@ function mdLite(t) {
 }
 function renderChat(status) {
   const log = $("chatLog"), out = []; status = status || jobStatus();
+  $("chatSub").textContent = S.chat.msgs.length ? (S.chat.title || chatTitle(S.chat)) : "Answers come from your own numbers";
   if (!S.chat.msgs.length) out.push(`<div class="msg a"><p>Hi! Ask me anything about your money. I look up your real numbers before answering.</p></div>
     <div class="chatsug">${["How are we doing this month?", "Where can we cut back?", "What should my grocery budget be?", "What bills are coming up?", "Compare dining this month vs last"].map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`);
   [...S.chat.msgs, ...(S.chat.live || [])].forEach(m => {
@@ -2354,11 +2563,11 @@ const fmtShort = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", { mo
 const findBlock = id => { for (const m of [...S.chat.msgs, ...(S.chat.live || [])]) if (m.role === "assistant") for (const b of m.content || []) if (b.id === id) return b; };
 function openChat(prefill) {
   $("chat").classList.remove("hidden"); if (isMobile()) document.body.style.overflow = "hidden"; S.chat.err = null;
-  if (S.chat.unseen) { S.chat.unseen = false; saveChat(); } setAskCue(); renderChat(); if (S.chat.job) followJob();
+  if (S.chat.unseen) { S.chat.unseen = false; saveChat(); } setAskCue(); renderChat(); if (S.chat.job) followJob(); else freshen();
   if (prefill != null) $("chatText").value = prefill; if (!isMobile() || prefill) setTimeout(() => $("chatText").focus(), 80);
   if (!S.aiStatus) loadAi();
 }
-function closeChat() { $("chat").classList.add("hidden"); document.body.style.overflow = ""; setAskCue(); }
+function closeChat() { toggleHist(false); $("chat").classList.add("hidden"); document.body.style.overflow = ""; setAskCue(); }
 /** A question that couldn't be sent goes back in the box, with its attachments. */
 function putBack(q) {
   $("chatText").value = q.asked === false ? "" : q.content; autoGrow();
@@ -2370,42 +2579,49 @@ async function sendChat(text) {
   const files = S.chatFiles.filter(f => !f.wait); if (!text && !files.length) return;
   if (!S.aiStatus || !S.aiStatus.configured) { await loadAi();
     if (!S.aiStatus.configured) { S.chat.err = S.aiStatus.offline ? "Couldn't reach the assistant. Check your connection and try again." : "The assistant isn't set up yet. See More → Settings → AI assistant."; renderChat(); return; } }
-  S.chat.busy = true; S.chat.err = null; $("chatSend").disabled = true; $("chatText").value = ""; autoGrow();
+  const c = S.chat; toggleHist(false);
+  c.busy = true; c.err = null; $("chatSend").disabled = true; $("chatText").value = ""; autoGrow();
   // a pending unanswered budget card shouldn't block: just carry on the conversation
-  const q = { role: "user", content: text || (files.length > 1 ? "What do these mean for my budget?" : "What does this mean for my budget?") };
+  const q = { role: "user", content: text || (files.length > 1 ? "What do these mean for my budget?" : "What does this mean for my budget?"), t: Date.now() };
   if (!text) q.asked = false;
   if (files.length) { q.files = files; S.chatFiles = []; renderFileChips(); }
-  S.chat.msgs.push(q); renderChat("Thinking");
+  c.msgs.push(q); if (!c.title) c.title = chatTitle(c); renderChat("Thinking");
   // the answer is written on the server, so it keeps going if the app is closed
-  let r; try { r = await startJob(); } catch (e) { r = { error: "Couldn't reach the assistant. Check your connection and try again." }; }
-  if (r && r.job) { S.chat.job = { id: r.job, at: Date.now() }; S.chat.live = []; saveChat(); setAskCue(); followJob(); return; }
-  if (r && r.here) return answerHere();
-  S.chat.err = (r && r.error) || "Couldn't reach the assistant. Check your connection and try again.";
-  putBack(S.chat.msgs.pop()); S.chat.busy = false; $("chatSend").disabled = false; renderChat();
+  let r; try { r = await startJob(c); } catch (e) { r = { error: "Couldn't reach the assistant. Check your connection and try again." }; }
+  if (r && r.code === "busy") r = { error: "I'm still answering in another chat. Give it a moment, then ask again." };   // its job id is the other chat's
+  if (r && r.job) { c.job = { id: r.job, at: Date.now() }; c.live = []; if (c === S.chat) { saveChat(); setAskCue(); followJob(); } else { histPut(c); syncChat(c); } return; }
+  if (r && r.here) return answerHere(c);
+  c.busy = false; const back = c.msgs.pop();
+  if (c !== S.chat) return;
+  c.err = (r && r.error) || "Couldn't reach the assistant. Check your connection and try again.";
+  putBack(back); $("chatSend").disabled = false; renderChat();
 }
 /** The app answers itself, step by step (used when the server can't take the question). Stops if the app is closed. */
-async function answerHere() {
+async function answerHere(c) {
+  const draw = st => { if (S.chat === c) renderChat(st); };
   try {
     for (let i = 0; i < 8; i++) {
-      const r = await ai({ action: "chat", messages: wireMsgs(50, 120000), context: chatContext() });
-      if (r.error) { S.chat.err = r.error; if (i === 0) putBack(S.chat.msgs.pop()); break; }
+      const r = await ai({ action: "chat", messages: wireMsgs(WIRE.max, WIRE.bytes, c), context: chatAgeNote(c) + chatContext() });
+      if (r.error) { c.err = r.error; if (i === 0) { const back = c.msgs.pop(); if (S.chat === c) putBack(back); } break; }
       let content = r.content || [];
       if (r.stop_reason !== "tool_use") content = content.filter(b => b.type !== "tool_use");   // cut off mid-call: drop the unfinished call
       if (r.stop_reason === "max_tokens") content = [...content, { type: "text", text: "(That got long, so I stopped there. Ask me to continue.)" }];
-      S.chat.msgs.push({ role: "assistant", content });
+      c.msgs.push({ role: "assistant", content });
       const uses = content.filter(b => b.type === "tool_use");
       if (r.stop_reason !== "tool_use" || !uses.length) break;
-      renderChat(TOOL_LABEL[uses[0].name] || "Checking");
+      draw(TOOL_LABEL[uses[0].name] || "Checking");
       const results = uses.map(b => { let out; try { out = (AI_TOOLS[b.name] || (() => ({ error: "unknown tool" })))(b.input || {}); } catch (e) { out = { error: String(e.message || e) }; }
         return { type: "tool_result", tool_use_id: b.id, content: JSON.stringify(out).slice(0, 12000) }; });
-      S.chat.msgs.push({ role: "user", content: results });
-      renderChat("Thinking");
+      c.msgs.push({ role: "user", content: results });
+      draw("Thinking");
     }
-  } catch (e) { S.chat.err = "Couldn't reach the assistant. Check your connection and try again."; }
+  } catch (e) { c.err = "Couldn't reach the assistant. Check your connection and try again."; }
   // never leave the conversation ending on a tool call (the next question would be rejected)
-  const last = S.chat.msgs[S.chat.msgs.length - 1];
-  if (last && last.role === "user" && Array.isArray(last.content)) S.chat.msgs.push({ role: "assistant", content: [{ type: "text", text: "Sorry, I couldn't finish that one. Try asking again." }] });
-  S.chat.busy = false; $("chatSend").disabled = false; saveChat(); renderChat(); refreshAiUsage();
+  const last = c.msgs[c.msgs.length - 1];
+  if (last && last.role === "user" && Array.isArray(last.content)) c.msgs.push({ role: "assistant", content: [{ type: "text", text: "Sorry, I couldn't finish that one. Try asking again." }] });
+  c.busy = false;
+  if (S.chat === c) { $("chatSend").disabled = false; saveChat(); renderChat(); } else { c.err = null; histPut(c); syncChat(c); }
+  refreshAiUsage();
 }
 // ---------- attachments: screenshots, photos, PDFs and CSVs to ask about ----------
 // Pictures are shrunk on the phone to the most the assistant can read (2576 px on the long side, 4,784 picture tokens),
@@ -2494,12 +2710,12 @@ $("chat").addEventListener("drop", e => { if (!e.dataTransfer || !e.dataTransfer
 function autoGrow() { const t = $("chatText"); t.style.height = "auto"; t.style.height = Math.min(120, t.scrollHeight) + "px"; }
 $("askBtn").onclick = () => openChat(); $("askFab").onclick = () => openChat();
 $("chatClose").onclick = closeChat;
-$("chatNew").onclick = () => { const j = S.chat.job; if (j) ai({ action: "chat_cancel", id: j.id }); clearTimeout(jobTimer);
-  S.chat = { msgs: [], applied: {} }; S.chatFiles = []; renderFileChips(); $("chatSend").disabled = false; saveChat(); setAskCue(); renderChat(); };
+$("chatNew").onclick = startNewChat;
+$("chatHistBtn").onclick = () => toggleHist();
 $("chatForm").onsubmit = e => { e.preventDefault(); sendChat($("chatText").value); };
 $("chatText").addEventListener("input", autoGrow);
 $("chatText").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !isMobile()) { e.preventDefault(); sendChat($("chatText").value); } });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("chat").classList.contains("hidden")) closeChat(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("chat").classList.contains("hidden")) { if (histOpen()) toggleHist(false); else closeChat(); } });
 
 /** New account with nothing linked yet: one clear first step instead of empty charts. */
 function renderWelcome() {
