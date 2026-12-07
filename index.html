@@ -717,14 +717,13 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
 .savtop{display:flex;flex-direction:column;gap:1px;margin:2px 0 4px}
 .savbig{font-size:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.15}.savtop .mute{font-size:13px}
 .savbar{margin:4px 0 12px}
-.bks{position:relative}.bks.top{height:27px}.bks.bot{height:25px}
+.bks{position:relative}.bks.bk-up{height:27px}.bks.bk-dn{height:25px}
 .bks .bk{position:absolute;height:7px;border:1.5px solid var(--line2);min-width:2px}
-.bks.top .bk{bottom:3px;border-bottom:0;border-radius:4px 4px 0 0}
-.bks.bot .bk{top:3px;border-top:0;border-radius:0 0 4px 4px;border-color:var(--accent)}
-.bk em{position:absolute;font-style:normal;font-size:11.5px;color:var(--mute);white-space:nowrap;font-weight:500;line-height:1.2}
-.bks.top .bk em{bottom:9px}.bks.bot .bk em{top:8px;color:var(--accent-d);font-weight:600}
-.bk.l em{left:-1px}.bk.r em{right:-1px}
-.bks.top .bk.l{border-color:#818CF8}
+.bks.bk-up .bk{bottom:3px;border-bottom:0;border-radius:4px 4px 0 0}
+.bks.bk-dn .bk{top:3px;border-top:0;border-radius:0 0 4px 4px;border-color:var(--accent)}
+.bks .bl{position:absolute;font-style:normal;font-size:11.5px;color:var(--mute);white-space:nowrap;font-weight:500;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.bks.bk-up .bl{bottom:12px}.bks.bk-dn .bl{top:11px;color:var(--accent-d);font-weight:600}
+.bks.bk-up .bk.l{border-color:#818CF8}
 .savtrack{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--soft)}
 .savtrack i{display:block;height:100%;flex:0 0 auto}.savtrack i+i{box-shadow:inset 2px 0 0 var(--card)}
 .s-match{background:#A5B4FC}.s-you{background:#6366F1}.s-cash{background:var(--accent)}.s-spent{background:var(--line2)}
@@ -5471,11 +5470,38 @@ function savBarHTML(v) {
   const segs = [["match", v.match, "Employer match"], ["you", v.you, "401(k)"], ["cash", kept, "Kept"], ["spent", spentIn, "Spent"], ["over", over, "Spent more than came in"]].filter(x => x[1] > 0.5);
   const W = segs.reduce((s, x) => s + x[1], 0) || 1, pc = x => x / W * 100;
   const preW = pc(v.pre), takeW = pc(v.take), savedW = pc(v.pre + kept);
-  const top = (v.on && v.pre > 0.5 ? `<span class="bk l" style="left:0;width:${preW.toFixed(2)}%"><em>Before your paycheck</em></span>` : "")
-    + (v.take > 0.5 ? `<span class="bk r" style="left:${preW.toFixed(2)}%;width:${takeW.toFixed(2)}%"><em>Take-home · ${pctTxt(v.cashRate)} kept</em></span>` : "");
-  const bot = savedW > 0.2 ? `<span class="bk l" style="left:0;width:${savedW.toFixed(2)}%"><em>${v.on ? `Saved · ${pctTxt(v.totalRate)} of all pay` : `Kept · ${pctTxt(v.cashRate)}`}</em></span>` : "";
+  // a bracket line, and its words anchored to one end of it (a = "l" or "r"); p orders who keeps their spot when words collide
+  const bk = (cls, a, x, w, p, txt) => `<span class="bk ${cls}" style="left:${x.toFixed(2)}%;width:${w.toFixed(2)}%"></span>`
+    + `<em class="bl" data-a="${a}" data-x="${x.toFixed(2)}" data-x2="${(x + w).toFixed(2)}" data-p="${p}" style="${a === "l" ? `left:${x.toFixed(2)}%` : `right:${(100 - x - w).toFixed(2)}%`}">${txt}</em>`;
+  const top = (v.on && v.pre > 0.5 ? bk("l", "l", 0, preW, 2, "Before your paycheck") : "")
+    + (v.take > 0.5 ? bk("r", "r", preW, takeW, 1, `Take-home · ${pctTxt(v.cashRate)} kept`) : "");
+  const bot = savedW > 0.2 ? bk("l", "l", 0, savedW, 1, v.on ? `Saved · ${pctTxt(v.totalRate)} of all pay` : `Kept · ${pctTxt(v.cashRate)}`) : "";
   return `<div class="savbar" role="img" aria-label="${esc(segs.map(x => `${x[2]} ${rawMoney(x[1])}`).join(", "))}">
-    <div class="bks top">${top}</div><div class="savtrack">${segs.map(x => `<i class="s-${x[0]}" style="width:${pc(x[1]).toFixed(2)}%" title="${esc(x[2])}"></i>`).join("")}</div><div class="bks bot">${bot}</div></div>`;
+    <div class="bks bk-up">${top}</div><div class="savtrack">${segs.map(x => `<i class="s-${x[0]}" style="width:${pc(x[1]).toFixed(2)}%" title="${esc(x[2])}"></i>`).join("")}</div><div class="bks bk-dn">${bot}</div></div>`;
+}
+/** Keeps the bar's words inside the card and off each other. Each label sits at its bracket's end, or the other end if that
+ *  fits better; a lower-priority label that still collides is hidden (its bracket and colour stay). Runs again when the bar resizes. */
+function fitSavBars(root) {
+  (root || document).querySelectorAll(".savbar").forEach(bar => {
+    fitSavBar(bar);
+    if (!bar._ro && window.ResizeObserver) { let w0 = 0; bar._ro = new ResizeObserver(() => { const w = bar.clientWidth; if (w && w !== w0) { w0 = w; fitSavBar(bar); } }); bar._ro.observe(bar); }
+  });
+}
+function fitSavBar(bar) {
+  bar.querySelectorAll(".bks").forEach(row => {
+    const W = row.clientWidth; if (!W) return;
+    const gap = 10, placed = [], ems = [...row.querySelectorAll(".bl")].sort((a, b) => a.dataset.p - b.dataset.p);
+    ems.forEach(em => { em.hidden = false; em.style.right = "auto"; em.style.left = "0px"; });
+    ems.forEach(em => {
+      const w = Math.min(em.offsetWidth, W), x1 = em.dataset.x / 100 * W, x2 = em.dataset.x2 / 100 * W;
+      const at = a => a === "l" ? x1 : x2 - w, clamp = x => Math.max(0, Math.min(W - w, x));
+      // the anchored end first, then the other end; whichever needs the smaller nudge to stay inside the card wins
+      const tries = [em.dataset.a, em.dataset.a === "l" ? "r" : "l"].map(a => ({ x: clamp(at(a)), d: Math.abs(clamp(at(a)) - at(a)) })).sort((a, b) => a.d - b.d);
+      const free = tries.find(t => placed.every(q => t.x + w + gap <= q.x || t.x >= q.x + q.w + gap));
+      if (!free) { em.hidden = true; return; }
+      em.style.left = free.x.toFixed(1) + "px"; placed.push({ x: free.x, w });
+    });
+  });
 }
 /** Six months of both rates as pairs of thin bars; tap a month to show it. */
 function savTrendHTML(sel) {
@@ -5500,11 +5526,12 @@ function renderSav() {
     const t2 = v.on ? `<div class="sr all"><span class="k"><i></i>With 401(k)</span><b>${pctTxt(v.totalRate)}</b><span class="mute">${money(v.saved)} of ${money(v.all)} pay</span></div>`
       : `<button class="sr add" id="savAdd"><span class="k">With 401(k)</span><b>Add it</b><span class="mute">Count what comes out of your pay</span></button>`;
     el.innerHTML = head + `<div class="savtop"><span class="savbig ${v.saved < 0 ? "neg" : ""}">${v.saved < 0 ? "−" : ""}${money(Math.abs(v.on ? v.saved : v.cash))}</span>
-      <span class="mute">${v.on ? (v.pre > 0.5 ? `${money(Math.max(0, v.cash))} cash + ${money(v.pre)} to your 401(k)` : "cash and 401(k)") : (v.cash < 0 ? "more spent than came in" : "kept from your paychecks")}</span></div>
+      <span class="mute">${v.on ? (v.pre > 0.5 ? `${v.cash < 0 ? "−" : ""}${money(Math.abs(v.cash))} cash + ${money(v.pre)} to your 401(k)` : "cash and 401(k)") : (v.cash < 0 ? "more spent than came in" : "kept from your paychecks")}</span></div>
       ${savBarHTML(v)}
       <div class="savrates"><div class="sr cash"><span class="k"><i></i>Cash</span><b class="${v.cash < 0 ? "neg" : ""}">${pctTxt(v.cashRate)}</b><span class="mute">${money(v.cash)} of ${money(v.take)} take-home</span></div>${t2}</div>
       ${savTrendHTML(m)}`;
   }
+  fitSavBars(el);
   el.querySelectorAll("[data-sv]").forEach(b => b.onclick = e => { e.stopPropagation(); const k = ms.indexOf(S.savM) - Number(b.dataset.sv); if (ms[k]) { S.savM = ms[k]; renderSav(); } });
   el.querySelectorAll("[data-sm]").forEach(b => b.onclick = e => { e.stopPropagation(); S.savM = b.dataset.sm; renderSav(); });
   if ($("savAdd")) $("savAdd").onclick = e => { e.stopPropagation(); openSavSetup(); };
@@ -5542,6 +5569,7 @@ function openSav(m) {
       <div class="savtbl"><div class="sth"><span></span><span>Cash</span><span>With 401(k)</span><span>Saved</span></div>
       ${hist.map(x => `<div class="str ${x.m === m ? "on" : ""}" data-sm="${x.m}"><span>${esc(monthShort(x.m))}${x.partial ? " so far" : ""}</span><span>${pctTxt(x.cashRate)}</span><span>${x.on ? pctTxt(x.totalRate) : "–"}</span><b>${money(x.on ? x.saved : x.cash)}</b></div>`).join("")}</div>` : ""}
     <div class="btns" style="margin-top:14px"><button id="svSet">${c.src === "linked" || c.src === "manual" ? "401(k) settings" : "Add your 401(k)"}</button></div>`);
+  fitSavBars($("mBody"));
   $("svInc").onclick = () => { closeModal(); setTimeout(() => drillTx("Take-home pay", monthLong(m), () => monthTx(m).filter(isIncome)), 220); };
   $("svSp").onclick = () => { closeModal(); setTimeout(() => drillTx("Spent", monthLong(m), () => monthTx(m).filter(isSpendish), "amt"), 220); };
   $("mBody").querySelectorAll("[data-sm]").forEach(r => r.onclick = () => { S.savM = r.dataset.sm; renderSav(); openSav(r.dataset.sm); });
