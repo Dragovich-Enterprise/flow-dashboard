@@ -412,7 +412,12 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
 .leftcard .lt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-right:18px}.leftcard .lt b{font-size:24px;letter-spacing:-.02em}
 .leftcard .ls{font-size:13.5px;color:var(--mute);margin-top:2px;padding-right:18px}.leftcard .ls b{color:var(--text);font-weight:600}
 .leftcard .lpace{margin-top:4px}.leftcard .lpace span{font-weight:600}
-.leftcard .go{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:20px}
+.leftcard .go{position:absolute;right:14px;top:11px;color:var(--mute);font-size:20px}
+.leftcard .lrest,.dsum .lt span:last-child{font-size:12.5px}.dsum .lt{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.dtiles{display:grid;gap:8px;margin-top:8px}.dtile{display:flex;flex-direction:column;min-width:0;padding:8px 10px;border-radius:10px;background:var(--soft)}
+.dtile .dl{font-size:12px;color:var(--mute)}.dtile b{font-size:20px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.25}
+.dtile b small{font-size:12px;font-weight:500;color:var(--mute);letter-spacing:0}.dtile .ds{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dtile.bad .ds{color:var(--bad)}.leftcard .lpace{margin-top:8px}
 .sprow{display:grid;grid-template-columns:minmax(0,1fr) 110px 34px;gap:8px;align-items:center;margin-bottom:8px}.sprow select,.sprow input{width:100%}
 .sprow input[readonly]{background:var(--card2);color:var(--mute)}
 .sptot{margin-top:10px;font-size:14px;color:var(--mute)}.sptot.neg{color:var(--bad)}
@@ -2073,6 +2078,8 @@ function chatContext() {
     `Monthly budgets: ${Object.entries(bud).map(([c, v]) => `${pretty(c)} ${rawMoney(v)}`).join(", ") || "none set"}.`,
     `Accounts: ${shownAccts().map(a => `${a.nickname || a.name} (${SUB[a.subtype] || a.type})`).join(", ")}${manualAll().length ? `; added by hand: ${manualAll().map(x => `${x.name} (${manualLabel(x)})`).join(", ")}` : ""}.`,
     (() => { const P = monthPlan(); return P.income ? `This month's plan: income ${rawMoney(P.income)}${P.own != null ? " (the person's own planned figure)" : ""}, bills ${rawMoney(P.bills)}, goals set aside ${rawMoney(P.goalsTot)}, everyday budgets ${rawMoney(P.budTot)}, unplanned ${rawMoney(P.unplanned)}. Left to spend this month ${rawMoney(P.left)}.` : ""; })(),
+    (() => { const P = monthPlan(), B = budgetLeft(P), rest = `for the rest of the month (${P.daysLeft} days, today included)`;
+      return B || P.income ? `Per day on everyday spending ${rest}: ${[B ? `to stay under budget ${B.left < 0 ? `none (over by ${rawMoney(-B.left)})` : rawMoney(B.perDay)} (budgets${B.carry ? " + carried" : ""} − spent − bills still due)` : "", P.income ? `from income ${P.left < 0 ? `none (over by ${rawMoney(-P.left)})` : rawMoney(P.left / P.daysLeft)} (income − spent − bills still due − goals)` : ""].filter(Boolean).join("; ")}.` : ""; })(),
     (() => { const A = anticipated(); return A ? `Anticipated savings this month (income − bills − everyday budgets, goal set-asides included): ${rawMoney(A.amt)}, ${A.pct}% of income.` : ""; })(),
     S.budgets.some(b => b.rollover) ? `Rollover budgets (leftover carries into next month): ${S.budgets.filter(b => b.rollover).map(b => `${pretty(b.category)} (${b.rollover === "both" ? "leftover and overspending" : "leftover only"}, carried into this month ${rawMoney(carryWith(b, todayISO().slice(0, 7)))})`).join(", ")}.` : "",
     liveTags().length ? `Tags (trips and events across categories): ${liveTags().map(g => { const st = tagStats(g); return `${g.name} spent ${rawMoney(st.spent)}${st.b != null ? ` of a ${rawMoney(st.b)} budget` : ""}`; }).join("; ")}.` : "",
@@ -4224,29 +4231,45 @@ function monthPlan() {
 /** Left to spend this month: income − what's spent − bills still to come − what goals take (only goals with a monthly amount).
  *  With no paychecks or planned income yet, it falls back to the budget (with anything carried over). */
 function leftToSpend() {
-  const P = monthPlan(), budget = S.budgets.reduce((s, b) => s + Number(b.monthly_amount || 0), 0) + carryTotal(P.m);
+  const P = monthPlan(), B = budgetLeft(P);
   if (P.income > 0) return { mode: "income", P, mi: P.mi, spent: P.spent, bills: P.sched.filter(b => !b.paid), billsDue: P.billsDue, goals: P.goalsTot, left: P.left, daysLeft: P.daysLeft, perDay: P.left / P.daysLeft };
-  if (budget > 0) { const left = budget - P.spent; return { mode: "budget", P, budget, spent: P.spent, bills: [], billsDue: 0, goals: 0, left, daysLeft: P.daysLeft, perDay: left / P.daysLeft }; }
+  if (B) return { mode: "budget", P, budget: B.budget, spent: P.spent, bills: P.sched.filter(b => !b.paid), billsDue: P.billsDue, goals: 0, left: B.left, daysLeft: P.daysLeft, perDay: B.perDay };
   return null;
 }
+/** Left in this month's budget: every budget (with anything carried over) − what's spent − bills still due before the month ends,
+ *  spread over the days left, today included. Same totals as the Budget tab, so spending outside a budget counts too. */
+function budgetLeft(P = monthPlan()) {
+  const monthly = S.budgets.reduce((s, b) => s + Number(b.monthly_amount || 0), 0); if (!(monthly > 0)) return null;
+  const carry = carryTotal(P.m), budget = monthly + carry, left = budget - P.spent - P.billsDue;
+  return { budget, carry, spent: P.spent, billsDue: P.billsDue, left, daysLeft: P.daysLeft, perDay: left / P.daysLeft };
+}
 /** Everyday spending so far this month (spending minus recurring bills already charged) against the daily target.
- *  Bills are matched the same way the Recurring list finds them: same store, about the same amount. */
+ *  Uses the plan's figure, so the two never disagree. Days left count today, like every other "per day" figure. */
 function monthPace() {
   const tg = dailyTarget(); if (tg == null) return null;
-  const today = todayISO(), cur = today.slice(0, 7), dayN = Number(today.slice(8, 10)), dim = Number(endOfMonth(cur).slice(8, 10));
-  const keys = recurringList().live.map(r => ({ mk: r.mkey, amt: Number(r.amount) || 0 }));
-  const isBill = t => t._k === "spend" && keys.some(k => k.mk === mKey(t.merchant_name || t.name || "") && Math.abs(t.amount - k.amt) <= Math.max(1, k.amt * .25));
-  const bills = monthTx(cur).filter(isBill).reduce((s, t) => s + t.amount, 0);
-  const everyday = Math.max(0, monthStats(cur).sp - bills), perDay = everyday / dayN, daysLeft = dim - dayN, room = tg * dim - everyday;
+  const P = monthPlan(), today = todayISO(), dayN = Number(today.slice(8, 10)), dim = Number(endOfMonth(P.m).slice(8, 10));
+  const bills = P.billsPaid, everyday = P.everyday, perDay = everyday / dayN, daysLeft = P.daysLeft, room = tg * dim - everyday;
   return { target: tg, everyday, perDay, dayN, dim, daysLeft, bills, room, restPerDay: daysLeft > 0 ? Math.max(0, room) / daysLeft : 0, over: perDay > tg * 1.03 };
 }
-/** Home's one headline: what you can spend per day for the rest of the month. The other numbers sit behind a tap. */
+/** What you can spend per day on everyday things, three ways, side by side: staying under budget and staying within income
+ *  for the rest of the month (today included), and keeping checking above the low-balance line for the next 30 days. */
+function dayTiles() {
+  const P = monthPlan(), B = budgetLeft(P), F = cashForecast(), out = [];
+  const tile = (k, label, v, sub, bad) => `<div class="dtile${bad ? " bad" : ""}" data-dt="${k}"><span class="dl">${label}</span>${v}<span class="ds">${sub}</span></div>`;
+  const val = n => `<b class="pos">${money(n)}<small>/day</small></b>`;
+  if (B) out.push(B.left < 0 ? tile("bud", "Budget", `<b class="neg">Over</b>`, `by ${money(-B.left)}`, 1) : tile("bud", "Budget", val(B.perDay), `${money(B.left)} left`));
+  if (P.income > 0) out.push(P.left < 0 ? tile("inc", "Income", `<b class="neg">Over</b>`, `by ${money(-P.left)}`, 1) : tile("inc", "Income", val(P.left / P.daysLeft), `${money(P.left)} left`));
+  if (F) out.push(F.safe >= 1 ? tile("cash", "Checking", val(F.safe), `stays over ${money(F.lim)}`) : tile("cash", "Checking", `<b class="neg">${money(0)}<small>/day</small></b>`, `dips under ${money(F.lim)}`, 1));
+  return out.length ? `<div class="dtiles" style="grid-template-columns:repeat(${out.length},1fr)">${out.join("")}</div>` : "";
+}
+const restOf = P => `rest of ${monthLong(P.m).split(" ")[0].slice(0, 3)} · ${P.daysLeft} day${P.daysLeft === 1 ? "" : "s"}`;
+/** Home's headline: what you can spend per day, by budget, by income and by checking. The details sit behind a tap. */
 function renderLeft() {
   const el = $("leftCard"), L = leftToSpend(); el.hidden = !L; if (!L) return;
-  const over = L.left < 0, after = L.mode === "income" ? ` · after bills${L.goals ? " and goals" : ""}` : "";
-  el.innerHTML = `<div class="lt"><span class="mute">Headroom today</span>${over ? `<b class="neg">Over by ${money(-L.left)}</b>` : `<b class="pos">${money(L.perDay)}<span class="perday"> a day</span></b>`}</div>
-    <div class="ls">${over ? `Spending is ahead of ${L.mode === "income" ? "income" : "your budget"} this month` : `<b>${money(L.left)}</b> left this month · ${L.daysLeft} day${L.daysLeft === 1 ? "" : "s"} to go`}${over ? "" : after}</div>${(() => { const P = monthPace(); return P ? `<div class="ls lpace"><span class="${P.over ? "warnc" : "pos"}">${P.over ? "▲ Over target" : "✓ On pace"}</span> · everyday spending <b>${money(P.perDay)}</b>/day vs. ${money(P.target)} target</div>` : ""; })()}<span class="go">›</span>`;
+  el.innerHTML = `<div class="lt"><span class="mute">Headroom today</span><span class="mute lrest">${restOf(L.P)}</span></div>
+    ${dayTiles()}${(() => { const T = monthPace(); return T ? `<div class="ls lpace"><span class="${T.over ? "warnc" : "pos"}">${T.over ? "▲ Over target" : "✓ On pace"}</span> · everyday spending <b>${money(T.perDay)}</b>/day so far vs. ${money(T.target)} target</div>` : ""; })()}<span class="go">›</span>`;
   el.onclick = () => openPlan();
+  const c = el.querySelector('[data-dt="cash"]'); if (c) c.onclick = e => { e.stopPropagation(); openForecast(); };
 }
 const openLeft = () => openPlan();
 const planLine = (label, amt, cls, attrs = "") => `<div class="rowline" ${attrs}><span>${label}</span><span class="${cls || ""}" style="font-weight:600;white-space:nowrap">${amt}</span></div>`;
@@ -4255,8 +4278,7 @@ function openPlan() {
   const P = monthPlan(), L = leftToSpend(), name = monthLong(P.m).split(" ")[0], neg = n => "−" + money(n);
   const paid = P.sched.filter(b => b.paid), due = P.sched.filter(b => !b.paid);
   const head = !L ? `<div class="incsum"><div class="mute">Add your income or a budget to see what's left to spend.</div></div>`
-    : `<div class="incsum"><div class="mute">Headroom today</div><div class="big ${L.left < 0 ? "neg" : "pos"}">${L.left < 0 ? "Over by " + money(-L.left) : money(L.perDay) + " a day"}</div>
-      <div class="mute">${L.left < 0 ? `Spending is ahead of ${L.mode === "income" ? "income" : "your budget"} this month` : `${money(L.left)} left for the rest of ${name} · ${L.daysLeft} day${L.daysLeft === 1 ? "" : "s"}`}</div></div>`;
+    : `<div class="incsum dsum"><div class="lt"><span class="mute">Per day</span><span class="mute">${restOf(P)}</span></div>${dayTiles()}</div>`;
   const goalRows = P.goals.map(x => { const id = esc(x.g.id), rm = `<button class="mini ghost" data-grm="${id}" aria-label="Take ${esc(x.g.name)} out of the plan" title="Take out of the plan">×</button>`;
     const note = x.mode === "auto" ? (x.sp ? spreadNote(x.sp) : "add a date to spread it") : x.mode === "fixed" ? `your amount${x.sp && x.sp.amt && x.sp.amt !== x.amt ? ` · ${money(x.sp.amt)}/mo reaches it on time` : ""}`
       : x.sp && (x.sp.amt || x.sp.bad) ? spreadNote(x.sp) : x.sp ? "reached" : "not in the plan";
@@ -4280,16 +4302,16 @@ function openPlan() {
       : P.unplanned >= 25 ? `Nothing's planned for this ${money(P.unplanned)} yet. Give it to a goal, or leave it as a cushion.` : "Every dollar has a job."}</p>
     ${L && L.mode === "income" ? `<h3 class="inch">So far this month</h3>
       ${planLine("🧾 Spent on everything but bills", money(P.everyday), "", `id="plSpent" style="cursor:pointer"`)}
-      ${planLine(`<b>Left to spend</b> <span class="mute">· income − spent − bills still due${P.goalsTot ? " − goals" : ""}</span>`, (L.left < 0 ? "−" : "") + money(Math.abs(L.left)), L.left < 0 ? "neg" : "pos")}`
-      : L ? `<h3 class="inch">So far this month</h3>${planLine(`🎯 Monthly budget${carryTotal(P.m) ? ` <span class="mute">· incl. ${money(carryTotal(P.m))} carried</span>` : ""}`, money(L.budget))}${planLine("🧾 Spent so far", neg(L.spent), "", `id="plSpent" style="cursor:pointer"`)}${planLine("<b>Left</b>", (L.left < 0 ? "−" : "") + money(Math.abs(L.left)), L.left < 0 ? "neg" : "pos")}` : ""}
+      ${planLine(`<b>Left from income</b> <span class="mute">· income − spent − bills still due${P.goalsTot ? " − goals" : ""}</span>`, (L.left < 0 ? "−" : "") + money(Math.abs(L.left)), L.left < 0 ? "neg" : "pos")}
+      ${(() => { const B = budgetLeft(P); return B ? planLine(`<b>Left in budget</b> <span class="mute">· budgets${B.carry ? " + carried" : ""} − spent − bills still due</span>`, (B.left < 0 ? "−" : "") + money(Math.abs(B.left)), B.left < 0 ? "neg" : "pos") : ""; })()}`
+      : L ? `<h3 class="inch">So far this month</h3>${planLine(`🎯 Monthly budget${carryTotal(P.m) ? ` <span class="mute">· incl. ${money(carryTotal(P.m))} carried</span>` : ""}`, money(L.budget))}${planLine("🧾 Spent so far", neg(L.spent), "", `id="plSpent" style="cursor:pointer"`)}${L.billsDue ? planLine("📅 Bills still due", neg(L.billsDue)) : ""}${planLine("<b>Left in budget</b>", (L.left < 0 ? "−" : "") + money(Math.abs(L.left)), L.left < 0 ? "neg" : "pos")}` : ""}
     ${(() => { const T = monthPace(); if (!T) return `<p class="rnote" style="margin-top:14px"><a class="link" id="lTarget">Set a daily spending target</a></p>`;
       return `<h3 class="inch">Daily target</h3>
-      ${planLine(`Everyday spending so far <span class="mute">· not counting recurring bills</span>`, money(T.everyday))}
-      ${planLine(`Per day, ${T.dayN} day${T.dayN === 1 ? "" : "s"} in`, `${money(T.perDay)}/day`, T.over ? "warnc" : "pos")}
+      ${planLine(`Everyday spending so far <span class="mute">· ${money(T.everyday)} over ${T.dayN} day${T.dayN === 1 ? "" : "s"}, bills not counted</span>`, `${money(T.perDay)}/day`, T.over ? "warnc" : "pos")}
       ${planLine("Your target", `${money(T.target)}/day`)}
       <p class="rnote">${T.daysLeft <= 0 ? (T.over ? `This month ended over your target by ${money(-T.room)}.` : `You finished the month on target.`)
         : T.room <= 0 ? `This month's everyday target is used up (${money(-T.room)} over). Spending less than ${money(T.target)} a day from here gets you back toward it next month.`
-        : `To finish the month on target: <b>${money(T.restPerDay)} a day</b> for the next ${T.daysLeft} day${T.daysLeft === 1 ? "" : "s"}.`}
+        : `To finish the month on target: <b>${money(T.restPerDay)} a day</b> for ${T.daysLeft === 1 ? "today" : `the last ${T.daysLeft} days, today included`}.`}
         <a class="link" id="lTarget">Change target</a></p>`; })()}`);
   if ($("lTarget")) $("lTarget").onclick = () => { closeModal(); setTimeout(openForecast, 220); };
   $("plInc").onclick = () => { $("plIncEd").hidden = !$("plIncEd").hidden; if (!$("plIncEd").hidden) $("plIncIn").focus(); };
