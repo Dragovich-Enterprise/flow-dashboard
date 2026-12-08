@@ -966,6 +966,8 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
       <div class="mute explain" style="margin:8px 0 12px">Charges that repeat on a steady schedule. Tap a name to see its history, or edit and remove anything that is wrong.</div>
       <div class="scroll"><table id="recTbl"></table></div>
     </div>
+    <div class="card"><h2>Paychecks</h2>
+      <div class="scroll"><table id="payTbl"></table></div></div>
     <div class="card"><h2>Might be recurring <span class="hint">&mdash; not counted above</span></h2>
       <div class="mute explain" style="margin-bottom:10px">These repeat on a schedule but the amount moves around. Keep any that really is a bill.</div>
       <div class="scroll"><table id="recSuggest"></table></div></div>
@@ -2085,7 +2087,7 @@ function chatContext() {
     liveTags().length ? `Tags (trips and events across categories): ${liveTags().map(g => { const st = tagStats(g); return `${g.name} spent ${rawMoney(st.spent)}${st.b != null ? ` of a ${rawMoney(st.b)} budget` : ""}`; }).join("; ")}.` : "",
     (() => { const cur = todayISO().slice(0, 7), line = v => `${monthLong(v.m)}${v.partial ? " so far" : ""}: kept ${rawMoney(v.cash)} of ${rawMoney(v.take)} take-home (cash savings rate ${pctTxt(v.cashRate)})${v.on ? `; with the 401(k) (${rawMoney(v.you)} in contributions, employer match included) saved ${rawMoney(v.saved)}, ${pctTxt(v.totalRate)} of all pay` : ""}`;
       const a = savingsFor(cur), b = savingsFor(addMonths(cur, -1)); return `Savings: ${[a, b].filter(v => v.take > 0).map(line).join(". ")}.${a.on ? " 401(k) money leaves pay before it reaches the bank, so the total rate counts it as both pay and savings." : " No 401(k) is counted (they can add it in Settings)."}`; })(),
-    `Regular income: ${inc.map(x => `${x.name} about ${rawMoney(x.amount)} every ${x.gap} days`).join("; ") || "not detected"}.`,
+    `Regular income: ${inc.map(x => `${x.name} about ${rawMoney(x.amount)} a paycheck, ${schedText(x.sched).toLowerCase()}${x.own ? " (set by the person)" : ""}, next ${x.next} (weekend paydays count on the Friday before)`).join("; ") || "not detected"}.`,
     `History starts: ${Object.entries(firstByBank).map(([b, d]) => `${b} ${d}`).join(", ")}. Months before a bank's start date are missing that bank's activity.`,
     (() => { const F = cashForecast(), P = monthPace(); if (!F) return "";
       return `Everyday spending (everything except recurring bills): usual about ${rawMoney(F.usual)} a day; ${F.target != null ? `the person's target is ${rawMoney(F.target)} a day${P ? `, and so far this month it's ${rawMoney(P.perDay)} a day` : ""}` : "no daily target set (they can set one in the Cash forecast)"}. Checking could go as low as ${rawMoney(F.low.v)} around ${F.low.d}; the most they can spend per day and stay above ${rawMoney(F.lim)} for 30 days is ${F.safe >= 1 ? rawMoney(F.safe) : "nothing (bills alone take it under)"}.`; })(),
@@ -3658,6 +3660,7 @@ function merchantHistory(r) {
   drillTx(r.name, `${r.cadLabel} · about ${money2(r.amount)} each time`, () => S.tx.filter(t => isSpendish(t) && ((t.merchant_name || t.name || "").trim().toLowerCase() === key || tname(t).toLowerCase() === key)));
 }
 function renderRecurring() {
+  renderPaychecks();
   const { live, maybe, hidden } = recurringList();
   const today = todayISO(), in30 = dstr(dnum(today) + 30);
   countTo($("rTotal"), live.reduce((s, r) => s + perMonth(r), 0));
@@ -3699,25 +3702,108 @@ function ignoredKeyFor(r) { const ign = new Set(S.rules.filter(x => x.status ===
 $("addRecBtn").onclick = () => recEditor(null);
 
 // ---------- smart layer: paydays, unusual activity, insights, budget suggestions ----------
-/** Repeating deposits (paychecks etc.): amount, how often, next expected date. */
+/** How often a paycheck comes. per = paychecks in an average month. */
+const PAY_FREQS = [
+  { f: "weekly", label: "Weekly", per: 52 / 12 },
+  { f: "biweekly", label: "Every 2 weeks", per: 26 / 12 },
+  { f: "semimonthly", label: "Twice a month", per: 2 },
+  { f: "monthly", label: "Monthly", per: 1 },
+];
+const payFreq = f => PAY_FREQS.find(x => x.f === f) || PAY_FREQS[1];
+/** Day `day` of month m; 31 means the last day, and the 30th in February is the 28th. */
+const dayIn = (m, day) => `${m}-${pad(Math.min(Number(day), Number(endOfMonth(m).slice(8, 10))))}`;
+const dayName = d => Number(d) >= 31 ? "last day" : ordinal(Number(d));
+/** Paychecks don't land on weekends: a Saturday or Sunday payday counts on the Friday before. */
+const bizDay = d => { const w = new Date(d + "T12:00:00Z").getUTCDay(); return w === 6 ? dstr(dnum(d) - 1) : w === 0 ? dstr(dnum(d) - 2) : d; };
+/** A schedule ({ f, a: a payday for weekly / every 2 weeks, d: days of the month }) is usable as is? */
+const okSched = s => !!s && PAY_FREQS.some(x => x.f === s.f) && ((s.f === "weekly" || s.f === "biweekly") ? /^\d{4}-\d\d-\d\d$/.test(s.a || "")
+  : Array.isArray(s.d) && s.d.length === (s.f === "monthly" ? 1 : 2) && s.d.every(x => Number(x) >= 1 && Number(x) <= 31));
+/** Paydays from `from` through `until`, weekends moved to the Friday before. */
+function payDates(s, from, until) {
+  const lo = dstr(dnum(from) - 3), hi = dstr(dnum(until) + 3), raw = [];
+  if (s.f === "weekly" || s.f === "biweekly") {
+    const step = s.f === "weekly" ? 7 : 14, a = dnum(s.a);
+    for (let n = a + Math.ceil((dnum(lo) - a) / step) * step; n <= dnum(hi); n += step) raw.push(dstr(n));
+  } else {
+    const days = s.f === "monthly" ? s.d.slice(0, 1) : s.d;
+    for (let m = lo.slice(0, 7), g = 0; m + "-01" <= hi && g++ < 40; m = addMonths(m, 1)) days.forEach(x => { const d = dayIn(m, x); if (d >= lo && d <= hi) raw.push(d); });
+  }
+  return [...new Set(raw.map(bizDay))].filter(d => d >= from && d <= until).sort();
+}
+/** The schedule Headroom works out from the deposits it has seen (dates sorted, oldest first). */
+function guessSched(ds, g, semi) {
+  const last = ds[ds.length - 1], dom = ds.map(d => Number(d.slice(8, 10)));
+  // paid on the last day of the month (or the Friday before, when that's a weekend) reads as "last day", not the 30th
+  const endDay = d => { const e = endOfMonth(d.slice(0, 7)); return d === e || d === bizDay(e); };
+  if (semi) { const a = dom.filter(x => x < 16), late = ds.filter(d => Number(d.slice(8, 10)) >= 16), b = late.map(d => Number(d.slice(8, 10)));
+    if (a.length && b.length) return { f: "semimonthly", d: [Math.round(median(a)), late.every(endDay) ? 31 : Math.round(median(b))] }; }
+  if (g <= 10) return { f: "weekly", a: last };
+  if (g <= 20) return { f: "biweekly", a: last };
+  return { f: "monthly", d: [ds.slice(-4).every(endDay) ? 31 : Math.round(median(dom.slice(-4)))] };
+}
+/** Repeating deposits (paychecks etc.): amount, schedule (yours if you set one, else worked out), next payday. */
 function incomeStreams() {
   if (S._inc && S._inc.v === S._ver) return S._inc.r;
+  const saved = S.settings.pay_schedule || {}, today = todayISO();
   const by = {}; S.tx.filter(t => t._k === "income" && eff(t) === "INCOME").forEach(t => (by[mk(t)] = by[mk(t)] || []).push(t));
   const out = [];
   for (const arr of Object.values(by)) {
     const ds = [...new Set(arr.map(t => t.date))].sort(); if (ds.length < 2) continue;
     const gaps = ds.slice(1).map((d, i) => dnum(d) - dnum(ds[i])), g = median(gaps); if (g < 5 || g > 40) continue;
     if (gaps.filter(x => Math.abs(x - g) <= g * .35).length < gaps.length * .7) continue; // irregular, not a paycheck
-    const last = ds[ds.length - 1]; if (dnum(todayISO()) - dnum(last) > g * 2.5) continue; // stopped
-    const amt = median(arr.slice(0, 4).map(t => -t.amount)), step = Math.round(g);
+    const last = ds[ds.length - 1]; if (dnum(today) - dnum(last) > g * 2.5) continue; // stopped
+    const amt = median(arr.slice(0, 4).map(t => -t.amount)), key = mk(arr[0]);
     // twice a month (e.g. the 15th and the last day) vs. every two weeks: no month ever gets a third payment
     const perMonth = sumBy(ds, d => d.slice(0, 7), () => 1), semi = g >= 12 && g <= 18 && ds.length >= 4 && Math.max(...Object.values(perMonth)) <= 2;
-    let next = dstr(dnum(last) + step); while (next < todayISO()) next = dstr(dnum(next) + step);
-    const monthly = semi ? amt * 2 : amt * 30.44 / g;
-    if (monthly >= 50) out.push({ key: mk(arr[0]), name: tname(arr[0]), amount: amt, gap: step, monthly, next, semi });
+    const guess = guessSched(ds, g, semi), own = okSched(saved[key]) ? saved[key] : null, sched = own || guess, F = payFreq(sched.f);
+    // a payday within a few days of the latest deposit is that deposit (paychecks can land a little early or late)
+    const tol = sched.f === "weekly" ? 2 : 4, after = dstr(Math.max(dnum(today), dnum(last) + tol + 1));
+    const next = payDates(sched, after, dstr(dnum(after) + 70))[0] || null;
+    const monthly = amt * F.per;
+    if (monthly >= 50 && next) out.push({ key, name: tname(arr[0]), amount: amt, gap: Math.round(30.44 / F.per), monthly, next, semi, last,
+      sched, guess, own: !!own, label: F.label, dates: (from, until) => payDates(sched, from < after ? after : from, until) });
   }
   out.sort((a, b) => b.monthly - a.monthly);
   S._inc = { v: S._ver, r: out }; return out;
+}
+/** "Every 2 weeks", "Twice a month · 13th and 29th", "Monthly · 1st". */
+const schedText = s => s.f === "semimonthly" ? `Twice a month · ${dayName(s.d[0])} and ${dayName(s.d[1])}` : s.f === "monthly" ? `Monthly · ${dayName(s.d[0])}` : payFreq(s.f).label;
+/** Set how often one paycheck comes and when. Saved per person; "Use detected" goes back to what Headroom works out. */
+function payEditor(key) {
+  const x = incomeStreams().find(z => z.key === key); if (!x) return;
+  const s = x.sched, days = (sel, v) => `<select id="${sel}">${Array.from({ length: 31 }, (_, i) => i + 1).map(n => `<option value="${n}" ${n === Number(v) ? "selected" : ""}>${n === 31 ? "Last day" : ordinal(n)}</option>`).join("")}</select>`;
+  const semiD = s.f === "semimonthly" ? s.d : x.guess.f === "semimonthly" ? x.guess.d : [15, 31], monD = s.f === "monthly" ? s.d[0] : Number(x.next.slice(8, 10));
+  openLayer("sheet", x.name, `About ${money2(x.amount)} each paycheck`, `
+    <div class="fields">
+      <div><label class="lbl" for="pFreq">How often</label><select id="pFreq">${PAY_FREQS.map(f => `<option value="${f.f}" ${f.f === s.f ? "selected" : ""}>${f.label}</option>`).join("")}</select></div>
+      <div data-pf="weekly biweekly"><label class="lbl" for="pNext">Next payday</label><input id="pNext" type="date" value="${x.next}"></div>
+      <div data-pf="semimonthly"><label class="lbl" for="pD1">First payday</label>${days("pD1", semiD[0])}</div>
+      <div data-pf="semimonthly"><label class="lbl" for="pD2">Second payday</label>${days("pD2", semiD[1])}</div>
+      <div data-pf="monthly"><label class="lbl" for="pD0">Payday</label>${days("pD0", monD)}</div>
+    </div>
+    <div class="mute" style="margin-top:10px;font-size:13px">A payday on a weekend counts on the Friday before.</div>
+    <div class="btns" style="margin-top:16px"><button class="primary" id="pSave">Save</button>
+      ${x.own ? `<button id="pAuto">Use detected</button>` : ""}<button id="pCancel">Cancel</button></div>`);
+  const sync = () => $("sBody").querySelectorAll("[data-pf]").forEach(el => el.hidden = !el.dataset.pf.split(" ").includes($("pFreq").value));
+  $("pFreq").onchange = sync; sync();
+  const put = async v => { const all = { ...(S.settings.pay_schedule || {}) }; if (v) all[key] = v; else delete all[key];
+    closeLayer("sheet"); if (await saveSetting("pay_schedule", all)) { renderAll(); toast(v ? `${x.name}: ${schedText(v)}` : "Back to the detected schedule"); } };
+  $("pSave").onclick = () => { const f = $("pFreq").value;
+    const v = f === "weekly" || f === "biweekly" ? { f, a: $("pNext").value } : f === "semimonthly" ? { f, d: [Number($("pD1").value), Number($("pD2").value)].sort((a, b) => a - b) } : { f, d: [Number($("pD0").value)] };
+    if (!okSched(v) || (v.d && v.d[0] === v.d[1])) return toast(v.d ? "Pick two different days" : "Pick the next payday", true);
+    put(v); };
+  if ($("pAuto")) $("pAuto").onclick = () => put(null);
+  $("pCancel").onclick = () => closeLayer("sheet");
+}
+/** Recurring tab: each paycheck with how often it comes and the next payday. */
+function renderPaychecks() {
+  const el = $("payTbl"); if (!el) return; const st = incomeStreams();
+  el.innerHTML = st.length ? `<tr><th>Name</th><th>How often</th><th>Next payday</th><th class="num">Amount</th><th></th></tr>` +
+    st.map(x => `<tr><td>${esc(x.name)} ${x.own ? '<span class="pill ok">set</span>' : ""}</td><td class="mute">${esc(schedText(x.sched))}</td>
+      <td style="white-space:nowrap">${esc(shortDate(x.next))}<div class="mute">${inDays(x.next)}</div></td><td class="num">${money2(x.amount)}</td>
+      <td class="num"><button class="mini" data-pk="${esc(x.key)}">Edit</button></td></tr>`).join("")
+    : `<tr><td class="mute">Paychecks show here once Headroom sees two from the same place.</td></tr>`;
+  el.querySelectorAll("[data-pk]").forEach(b => b.onclick = () => payEditor(b.dataset.pk));
 }
 function expectedIncome() {
   const st = incomeStreams(); if (st.length) return st.reduce((s, x) => s + x.monthly, 0);
@@ -3760,7 +3846,7 @@ const occurrences = (next, step, until, isMonthly) => { const out = []; let d = 
 function upcoming(days) {
   const today = todayISO(), until = dstr(dnum(today) + days), ev = [];
   recurringList().live.forEach(r => { if (!r.next) return; occurrences(r.next, r.cadence, until, Number(r.cadence) === 30).forEach(d => { if (d >= today) ev.push({ d, name: r.name, amt: r.amount, kind: "bill", cat: r.cat }); }); });
-  incomeStreams().forEach(x => occurrences(x.next, x.gap, until).forEach(d => ev.push({ d, name: x.name, amt: x.amount, kind: "pay" })));
+  incomeStreams().forEach(x => x.dates(today, until).forEach(d => ev.push({ d, name: x.name, amt: x.amount, kind: "pay" })));
   return ev.sort((a, b) => a.d < b.d ? -1 : 1);
 }
 const inDays = d => { const n = dnum(d) - dnum(todayISO()); return n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`; };
@@ -4363,7 +4449,7 @@ function renderPlan() {
 function monthIncome() {
   const cur = todayISO().slice(0, 7), today = todayISO(), end = endOfMonth(cur);
   const got = monthTx(cur).filter(isIncome).sort((a, b) => a.date < b.date ? 1 : -1), received = incomeOf(got);
-  const coming = []; incomeStreams().forEach(x => occurrences(x.next, x.gap, end).forEach(d => { if (d >= today) coming.push({ d, name: x.name, amt: x.amount }); }));
+  const coming = []; incomeStreams().forEach(x => x.dates(today, end).forEach(d => coming.push({ d, name: x.name, amt: x.amount })));
   coming.sort((a, b) => a.d < b.d ? -1 : 1);
   const expected = coming.reduce((s, e) => s + e.amt, 0);
   return { cur, got, received, coming, expected, total: received + expected };
@@ -4378,11 +4464,13 @@ function openIncome() {
       ${last ? `<div class="mute">Last month: ${money(last)}</div>` : ""}</div>
     <h3 class="inch">Still expected</h3>
     ${mi.coming.length ? mi.coming.map(e => row("💰", e.name, `${esc(shortDate(e.d))}, ${inDays(e.d)}`, e.amt)).join("") : `<div class="mute">No more paychecks expected this month.</div>`}
+    ${incomeStreams().length ? `<h3 class="inch">Paychecks</h3>${incomeStreams().map(x => `<div class="rowline"><span>${esc(x.name)} <span class="mute">· ${esc(schedText(x.sched))}</span></span><button class="mini" data-pk="${esc(x.key)}">Edit</button></div>`).join("")}` : ""}
     <h3 class="inch">Received</h3>
     ${mi.got.length ? mi.got.map(t => row("✓", tname(t), esc(shortDate(t.date)), -t.amount, `data-tx="${esc(t.transaction_id)}" style="cursor:pointer"`)).join("") : `<div class="mute">Nothing yet this month.</div>`}
 
     <div class="btns"><button id="incBills">See upcoming bills</button></div>`);
   $("mBody").querySelectorAll("[data-tx]").forEach(r => r.onclick = () => editTx(r.dataset.tx));
+  $("mBody").querySelectorAll("[data-pk]").forEach(b => b.onclick = () => { closeModal(); setTimeout(() => payEditor(b.dataset.pk), 220); });
   $("incBills").onclick = () => { closeModal(); setUpTab("up"); setTimeout(() => $("week").closest(".card").scrollIntoView({ behavior: "smooth", block: "start" }), 220); };
 }
 
