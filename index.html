@@ -280,17 +280,20 @@ html,body,*{touch-action:manipulation}
 .rvpast{display:flex;flex-direction:column;gap:2px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}.inch+.rvpast,.rvfull>.rvpast:first-child{border-top:0}
 .rvpast .mute{font-size:12.5px}.rvpast span:last-child{font-size:14.5px;line-height:1.4}
 .rvback{background:none;border:0;padding:0 0 10px;color:var(--accent-d);font-weight:600;font-size:14px;cursor:pointer}
-.chat{position:fixed;inset:0;z-index:85;background:var(--bg);display:flex;flex-direction:column;animation:chatin .22s var(--ease);overflow:hidden}
-.chat.hidden{display:none}
-@keyframes chatin{from{transform:translateY(24px);opacity:0}}
+.chat{position:fixed;inset:0;z-index:85;background:var(--bg);display:flex;flex-direction:column;animation:chatin .28s var(--ease);overflow:hidden;overscroll-behavior:none}
+.chat.hidden{display:none}.chat.closing{animation:chatout .19s ease-in both;pointer-events:none}
+@keyframes chatin{from{transform:translateY(28px);opacity:0}}@keyframes chatout{to{transform:translateY(28px);opacity:0}}
+/* phone: while the chat is open the page behind it is pinned in place (iPhone ignores overflow:hidden on the page) */
+html.chatlock{overflow:hidden;overscroll-behavior:none}html.chatlock body{position:fixed;left:0;right:0;overflow:hidden}
 @media (min-width:761px){.chat{inset:auto 24px 24px auto;width:420px;height:min(680px,calc(100vh - 48px));border-radius:18px;border:1px solid var(--line);box-shadow:0 18px 50px rgba(28,25,23,.18)}}
-.chathead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:max(14px,env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid var(--line);background:var(--card)}
-@media (min-width:761px){.chathead{border-radius:18px 18px 0 0;padding-top:14px}}
-.chathead .cht{flex:1;display:flex;flex-direction:column;min-width:0}.chathead b{font-size:16px}.chathead .mute{font-size:12px}
+.chathead{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:max(10px,env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid transparent;background:var(--bg);transition:border-color .2s,box-shadow .2s;position:relative;z-index:3}
+.chat.scrolled .chathead{border-bottom-color:var(--line);box-shadow:0 4px 14px -10px rgba(28,25,23,.35)}
+@media (min-width:761px){.chathead{border-radius:18px 18px 0 0;padding-top:10px}}
+.chathead .cht{flex:1;display:flex;flex-direction:column;min-width:0;padding-left:2px}.chathead b{font-size:16px;letter-spacing:-.01em}.chathead .mute{font-size:12px}
 .chathead #chatSub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chathead .hbtn{width:38px;height:38px;flex:0 0 auto;margin-left:-6px;padding:0;border:0;background:none;box-shadow:none;color:var(--mute);display:flex;align-items:center;justify-content:center;border-radius:10px;position:relative}
-.chathead .hbtn svg{width:21px;height:21px}.chathead .hbtn:hover,.chathead .hbtn.on{color:var(--accent-d);background:var(--soft)}
-.chathead .hbtn.dot::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--card)}
+.chathead .hbtn{width:38px;height:38px;flex:0 0 auto;margin-left:-4px;padding:0;border:0;background:none;box-shadow:none;color:var(--mute);display:flex;align-items:center;justify-content:center;border-radius:10px;position:relative}
+.chathead .hbtn svg{width:21px;height:21px}.chathead .hbtn:hover,.chathead .hbtn.on{color:var(--accent-d);background:var(--line)}
+.chathead .hbtn.dot::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
 /* past chats: slides in over the conversation, under the header */
 .chathist{position:absolute;left:0;right:0;bottom:0;top:var(--chh,62px);z-index:2;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:6px 8px max(14px,env(safe-area-inset-bottom));transform:translateX(-100%);visibility:hidden;transition:transform .26s var(--ease),visibility 0s linear .26s;will-change:transform}
 .chathist.on{transform:none;visibility:visible;transition:transform .26s var(--ease)}
@@ -306,8 +309,9 @@ html,body,*{touch-action:manipulation}
 .hrow .hx{width:40px;height:40px;flex:0 0 auto;padding:0;border:0;background:none;box-shadow:none;color:var(--mute);font-size:21px;line-height:1;border-radius:10px;opacity:.75}
 .hrow .hx:hover{opacity:1;color:var(--bad);background:var(--soft)}
 .hempty{color:var(--mute);text-align:center;padding:44px 24px;font-size:14.5px;line-height:1.5}
-.chathead .close{font-size:24px;line-height:1;padding:2px 10px}
-.chatlog{flex:1;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
+.chathead .hacts{display:flex;gap:2px;margin-right:-4px}.chathead .hacts .hbtn{margin-left:0}
+.chatlog{flex:1;overflow-y:auto;padding:8px 14px 14px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.chatlog>:not(.msgfiles)+.msg.u,.chatlog>:not(:first-child).msgfiles{margin-top:10px}
 .msg{max-width:88%;padding:10px 13px;border-radius:16px;line-height:1.45;font-size:15px;word-wrap:break-word}
 .msg.u{align-self:flex-end;background:var(--brand);color:#fff;border-bottom-right-radius:5px}
 .msg.a{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:5px}
@@ -337,14 +341,20 @@ html,body,*{touch-action:manipulation}
 .pdone{margin-top:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .chatsug{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 .chatsug button{border-radius:999px;padding:8px 12px;font-size:14px;text-align:left}
-.chatin{display:flex;gap:8px;align-items:flex-end;padding:10px 12px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}
-@media (min-width:761px){.chatin{border-radius:0 0 18px 18px}}
-.chatin textarea{flex:1;resize:none;max-height:120px;min-height:44px;padding:11px 12px;border-radius:14px;font-size:16px;line-height:1.35}
-.chatin button{width:44px;height:44px;border-radius:50%;padding:0;font-size:20px;flex:0 0 auto}
-.chatin{flex-wrap:wrap}
-.chatin .attach{width:34px;margin-right:-4px;background:none;border:0;box-shadow:none;color:var(--mute);display:flex;align-items:center;justify-content:center}
+.chatin{padding:6px 10px max(10px,env(safe-area-inset-bottom));background:var(--bg)}
+.chat.kb .chatin{padding-bottom:8px}
+@media (min-width:761px){.chatin{border-radius:0 0 18px 18px;padding-bottom:12px}}
+.cbox{background:var(--card);border:1px solid var(--line2);border-radius:23px;padding:4px;transition:border-color .2s,box-shadow .2s}
+.cbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(13,148,136,.14)}
+.crow{display:flex;align-items:flex-end;gap:2px}
+#chatForm textarea{flex:1;resize:none;max-height:120px;min-height:36px;padding:8px 4px;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:16px;line-height:1.35}
+#chatForm textarea:focus{box-shadow:none}
+.chatin .crow>button{width:36px;height:36px;border-radius:50%;padding:0;flex:0 0 auto;display:flex;align-items:center;justify-content:center}
+.chatin #chatSend svg{width:18px;height:18px}
+.chatin:has(textarea:placeholder-shown):has(.chatfiles[hidden]) #chatSend{background:var(--line2);border-color:var(--line2);color:var(--card)}
+.chatin .attach{background:none;border:0;box-shadow:none;color:var(--mute)}
 .chatin .attach:hover{color:var(--accent-d);background:none}.chatin .attach:disabled{opacity:.4}
-.chatfiles{flex:1 0 100%;display:flex;gap:8px;overflow-x:auto;padding:2px 0 2px;scrollbar-width:none}
+.chatfiles{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none}
 .chatfiles[hidden]{display:none}.chatfiles::-webkit-scrollbar{display:none}
 .fchip{position:relative;flex:0 0 auto;height:56px;border-radius:12px;border:1px solid var(--line);background:var(--card2);display:flex;align-items:center;overflow:hidden;font-size:12.5px;line-height:1.25;color:var(--text)}
 .fchip img{width:56px;height:56px;object-fit:cover;display:block}
@@ -1115,10 +1125,10 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
 <button id="askFab" class="askfab off" title="Ask Headroom" aria-label="Ask Headroom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></button>
 <div id="chat" class="chat hidden" role="dialog" aria-label="Ask Headroom">
   <div class="chathead"><button type="button" class="hbtn" id="chatHistBtn" aria-label="Past chats" title="Past chats" aria-expanded="false" aria-controls="chatHist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/></svg></button><div class="cht"><b>Ask Headroom</b><span class="mute" id="chatSub">Answers come from your own numbers</span></div>
-    <div class="btns"><button class="mini" id="chatNew">New chat</button><button class="close" id="chatClose" aria-label="Close">×</button></div></div>
+    <div class="hacts"><button type="button" class="hbtn" id="chatNew" aria-label="New chat" title="New chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V13"/><path d="M17.6 3.6a2 2 0 0 1 2.8 2.8L12 14.8l-3.6.8.8-3.6z"/></svg></button><button type="button" class="hbtn" id="chatClose" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div></div>
   <div class="chatlog" id="chatLog"></div>
   <div class="chathist" id="chatHist" aria-hidden="true" aria-label="Past chats"><div id="chatHistList"></div></div>
-  <form class="chatin" id="chatForm"><div class="chatfiles" id="chatFiles" hidden></div><button type="button" class="attach" id="chatAttach" aria-label="Attach a picture or file" title="Attach a screenshot, photo, PDF or CSV"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5l-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button><input type="file" id="chatFile" accept="image/*,application/pdf,.pdf,.csv,text/csv,.txt,text/plain" multiple hidden><textarea id="chatText" rows="1" placeholder="Ask about your money…" enterkeyhint="send"></textarea><button class="primary" id="chatSend" aria-label="Send">↑</button></form>
+  <form class="chatin" id="chatForm"><div class="cbox"><div class="chatfiles" id="chatFiles" hidden></div><div class="crow"><button type="button" class="attach" id="chatAttach" aria-label="Attach a picture or file" title="Attach a screenshot, photo, PDF or CSV"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5l-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button><input type="file" id="chatFile" accept="image/*,application/pdf,.pdf,.csv,text/csv,.txt,text/plain" multiple hidden><textarea id="chatText" rows="1" placeholder="Ask about your money…" enterkeyhint="send"></textarea><button class="primary" id="chatSend" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5.5M6 11.5l6-6 6 6"/></svg></button></div></div></form>
 </div>
 <div id="bulk"><span id="bulkN" class="mute">0 selected</span><select id="bulkCat"></select><button class="mini primary" id="bulkApply">Set category</button><button class="mini" id="bulkTag">Tag</button><button class="mini" id="bulkEx">Exclude</button><button class="mini" id="bulkIn">Include</button><button class="mini ghost" id="bulkDone">Done</button></div>
 
@@ -1447,7 +1457,7 @@ let rsT, wasMobile = isMobile();
 const ASK_TABS = ["overview", "budget", "trends", "recurring", "accts"];
 function fabs() { const el = $("askFab"); if (el) el.classList.toggle("off", !isMobile() || !ASK_TABS.includes(S.tab)); }
 // tucks away while scrolling down so it doesn't sit on top of numbers you're reading; comes back when you scroll up or stop near the top
-let lastY = 0; addEventListener("scroll", () => { const y = scrollY, el = $("askFab"); if (!el) return; if (Math.abs(y - lastY) < 6) return;
+let lastY = 0; addEventListener("scroll", () => { const y = scrollY, el = $("askFab"); if (!el || S.lockY != null) return; if (Math.abs(y - lastY) < 6) return;
   el.classList.toggle("tuck", y > lastY && y > 120); lastY = y; }, { passive: true });
 addEventListener("resize", () => { clearTimeout(rsT); rsT = setTimeout(() => { moveInk(); $("fab").classList.toggle("off", S.tab !== "txns" || !isMobile()); fabs();
   if (wasMobile !== isMobile()) { wasMobile = isMobile(); if (S.tab === "overview") drawCharts(); } }, 150); });
@@ -2284,7 +2294,7 @@ function mergeRefs(sr, c = S.chat) {
     else { const k2 = "T" + (++out.n); out.byId[id] = k2; out.byRef[k2] = id; } });
   c.refs = out;
 }
-const chatOpen = () => !$("chat").classList.contains("hidden");
+const chatOpen = () => { const c = $("chat").classList; return !c.contains("hidden") && !c.contains("closing"); };
 /** The dot on the Ask buttons: pulsing while an answer is being written, steady when one is waiting to be read. */
 function setAskCue() {
   const other = (S.hist || []).some(h => h.unseen && h.id !== S.chat.id);   // a new answer waiting in another chat
@@ -2791,13 +2801,33 @@ async function saveAnswer(btn) {
 }
 const fmtShort = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const findBlock = id => { for (const m of [...S.chat.msgs, ...(S.chat.live || [])]) if (m.role === "assistant") for (const b of m.content || []) if (b.id === id) return b; };
+/** Phone: pins the page behind the chat where it is (overflow:hidden alone doesn't stop iPhone from scrolling it) and puts it back on close. */
+function lockPage(on) {
+  const h = document.documentElement, b = document.body;
+  if (on) { if (S.lockY != null || !isMobile()) return; S.lockY = scrollY; S.lockTab = S.tab; b.style.top = -S.lockY + "px"; h.classList.add("chatlock"); return; }
+  if (S.lockY == null) return; const y = S.lockTab === S.tab ? S.lockY : 0; S.lockY = null;
+  h.classList.remove("chatlock"); b.style.top = ""; lastY = y; h.style.scrollBehavior = "auto"; scrollTo(0, y); h.style.scrollBehavior = "";
+}
+/** Phone: keeps the chat to the part of the screen the keyboard leaves free, so the header stays put and the last message stays in view. */
+function fitChat() {
+  const c = $("chat"), v = window.visualViewport;
+  if (!v || !isMobile() || c.classList.contains("hidden") || v.scale > 1.01) { c.style.top = c.style.bottom = c.style.height = ""; c.classList.remove("kb"); return; }
+  const log = $("chatLog"), atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  c.style.top = Math.max(0, v.offsetTop) + "px"; c.style.bottom = "auto"; c.style.height = v.height + "px";
+  c.classList.toggle("kb", innerHeight - v.height > 120); if (atEnd) log.scrollTop = log.scrollHeight;
+}
+if (window.visualViewport) { visualViewport.addEventListener("resize", fitChat); visualViewport.addEventListener("scroll", fitChat); }
 function openChat(prefill) {
-  $("chat").classList.remove("hidden"); if (isMobile()) document.body.style.overflow = "hidden"; S.chat.err = null;
+  const ch = $("chat"); clearTimeout(S._chatT); ch.classList.remove("hidden", "closing"); lockPage(true); fitChat(); S.chat.err = null;
   if (S.chat.unseen) { S.chat.unseen = false; saveChat(); } setAskCue(); renderChat(); if (S.chat.job) followJob(); else freshen();
   if (prefill != null) $("chatText").value = prefill; if (!isMobile() || prefill) setTimeout(() => $("chatText").focus(), 80);
   if (!S.aiStatus) loadAi();
 }
-function closeChat() { toggleHist(false); $("chat").classList.add("hidden"); document.body.style.overflow = ""; setAskCue(); }
+function closeChat() {
+  const ch = $("chat"); if (ch.classList.contains("hidden") || ch.classList.contains("closing")) return;
+  toggleHist(false); if (document.activeElement === $("chatText")) $("chatText").blur(); ch.classList.add("closing"); setAskCue();
+  S._chatT = setTimeout(() => { ch.classList.add("hidden"); ch.classList.remove("closing", "scrolled"); fitChat(); lockPage(false); }, RM ? 0 : 190);
+}
 /** A question that couldn't be sent goes back in the box, with its attachments. */
 function putBack(q) {
   $("chatText").value = q.asked === false ? "" : q.content; autoGrow();
@@ -2944,8 +2974,11 @@ $("chatNew").onclick = startNewChat;
 $("chatHistBtn").onclick = () => toggleHist();
 $("chatForm").onsubmit = e => { e.preventDefault(); sendChat($("chatText").value); };
 $("chatText").addEventListener("input", autoGrow);
+$("chatLog").addEventListener("scroll", () => $("chat").classList.toggle("scrolled", $("chatLog").scrollTop > 4), { passive: true });
+// iPhone: a drag on the header or around the input box would otherwise pull the page behind the chat
+$("chat").addEventListener("touchmove", e => { if (isMobile() && e.cancelable && !e.target.closest(".chatlog, .chathist, .chatfiles, textarea")) e.preventDefault(); }, { passive: false });
 $("chatText").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !isMobile()) { e.preventDefault(); sendChat($("chatText").value); } });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("chat").classList.contains("hidden")) { if (histOpen()) toggleHist(false); else closeChat(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && chatOpen()) { if (histOpen()) toggleHist(false); else closeChat(); } });
 
 /** New account with nothing linked yet: one clear first step instead of empty charts. */
 function renderWelcome() {
