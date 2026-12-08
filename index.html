@@ -77,6 +77,17 @@ tr.tap:hover td{background:var(--card2)}td.tap{color:var(--accent-d)}td.tap:hove
 .pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--mute);vertical-align:1px;white-space:nowrap;font-weight:500}
 .pill.ok{background:var(--mint);color:var(--brand2)}.pill.warn{background:#FEF3C7;color:#92400E}.pill.bad{background:#FEE2E2;color:#B91C1C}.pill.blue{background:#E0F2FE;color:#0369A1}
 .group{margin-bottom:6px}.group h3{margin:14px 0 4px;font-size:15px;display:flex;justify-content:space-between}
+/* Accounts page: one line per account; renaming and Count in budget live in the account's sheet */
+.acgh{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 2px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.acgrp:first-child .acgh{margin-top:4px}.acgh span:last-child{letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums;font-size:13px}
+.acrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .15s}
+.acgh+.acrow{border-top:0}.acrow:active{opacity:.55}.acrow:hover .ian span:first-child{color:var(--accent-d)}
+.acrow .ian span:first-child{font-weight:500;font-size:15.5px}.acrow>b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.acrow .acv{color:var(--line2);font-size:20px;line-height:1;margin-left:-2px}
+.acmore{margin-top:12px;font-size:13px}
+.acadd{display:block;width:100%;margin-top:14px;padding:11px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--accent-d);font-weight:600;font-size:14px;text-align:left;padding-left:0}
+.acset{gap:14px}.acset label:first-child{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.acset label .mute{font-size:12.5px;line-height:1.35}
+.acset input.acnick{flex:0 1 62%;min-width:0;font-size:16px;text-align:right;padding:7px 9px}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
 .filters input[type=search]{flex:1;min-width:180px}
 #login,#signup{max-width:340px;margin:12vh auto;text-align:center;padding:0 16px;animation:rise .5s var(--ease)}#login input,#signup input{width:100%;margin-bottom:10px;padding:12px}
@@ -979,7 +990,7 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
     <div class="grid"><div class="card kpi"><div class="mute">Assets</div><div class="big pos" id="aAssets">&ndash;</div></div>
       <div class="card kpi"><div class="mute">Liabilities</div><div class="big neg" id="aLiab">&ndash;</div></div>
       <div class="card kpi"><div class="mute">Net worth</div><div class="big" id="aNet">&ndash;</div></div></div>
-    <div class="card"><h2 class="mobonly" style="margin-bottom:4px">Your accounts</h2><div class="mute explain" style="margin-bottom:6px">Tap a name to rename it. Turn off <b>Count in budget</b> for accounts that aren't household money (for example a business account) &mdash; they stay in net worth.</div><div id="acctGroups"></div><div class="btns" style="margin-top:12px"><button class="mini" id="addManual">+ Add a home, car, cash or a loan</button></div></div>
+    <div class="card"><h2 class="mobonly" style="margin-bottom:4px">Your accounts</h2><div class="mute explain" style="margin-bottom:6px">Tap an account to see its balance over time, rename it, or leave it out of your budget.</div><div id="acctGroups"></div><button class="acadd" id="addManual">+ Add an account</button></div>
   </div>
 
   <!-- INVESTMENTS -->
@@ -3049,7 +3060,7 @@ $("cardInc").onclick = () => drillTx("Income", rangeSub(), () => rangeTx().filte
 $("cardSpent").onclick = () => drillTx("Everything you spent", rangeSub(), () => rangeTx().filter(isSpendish), "amt");
 $("cardFlow").onclick = () => drillTx("Money in and out", rangeSub(), () => rangeTx().filter(t => isSpendish(t) || isIncome(t)));
 $("cardNet").onclick = netWorthBreakdown;
-$("addManual").onclick = () => editManual(null);
+$("addManual").onclick = addAccountMenu;
 
 /** Phone chart headlines are rewritten for each day as a finger slides along the chart. So the text doesn't shift as a number
  *  gains or loses a digit, each piece keeps the width of its widest version across the whole range shown. Digits all take one
@@ -4904,10 +4915,11 @@ function acctDetail(id) {
     <div style="margin-top:14px"></div>
     <div class="rowline"><span class="mute">Balance now</span><b>${money2(Number(a.current_balance || 0))}</b></div>
     ${a.available_balance != null ? `<div class="rowline"><span class="mute">Available</span><span>${money2(Number(a.available_balance))}</span></div>` : ""}
+    ${acctSetHTML(a)}
     <div style="margin-bottom:14px"></div>
     <h2>Recent transactions</h2>
     ${rows.length ? `<div class="txlist">${rows.map(t => txRowHTML(t, { date: true })).join("")}</div>` : `<div class="mute">No transactions for this account.</div>`}`);
-  drawAcctChart(a);
+  drawAcctChart(a); bindAcctSet(a, x => x.nickname || x.name);
   document.querySelectorAll("#acRange [data-r]").forEach(b => b.onclick = () => { if (b.disabled) return; S.acRange = b.dataset.r; store.set("hr_ac_range", S.acRange); drawAcctChart(a); });
   bindRows($("mBody"));
 }
@@ -4916,34 +4928,45 @@ function renderAccts() {
   countTo($("aAssets"), n.a); countTo($("aLiab"), n.l); countTo($("aNet"), n.net);
   const hidden = S.settings.hidden_accounts || [];
   const nEmpty = S.accts.filter(isEmptyAcct).length;
+  // one line per account: name, what it is, balance. Tap for its history, its name and whether it counts in the budget.
+  const row = (id, name, sub, amt, cls) => `<div class="acrow" data-id="${esc(id)}" role="button" tabindex="0"><div class="ian"><span>${esc(name)}</span><span class="mute">${sub}</span></div><b class="${cls || ""}">${amt}</b><span class="acv" aria-hidden="true">›</span></div>`;
+  const head = (title, total, owed) => `<div class="acgh"><span>${title}</span><span class="${owed && total > 0.5 ? "neg" : ""}">${owed ? "owed " : ""}${money(total)}</span></div>`;
   $("acctGroups").innerHTML = GROUPS.map(([title, f]) => {
     const list = shownAccts().filter(f); if (!list.length) return "";
     const owed = title === "Credit cards" || title === "Loans";
     const total = list.reduce((s, a) => s + Number(a.current_balance || 0), 0);
-    return `<div class="group"><h3><span>${title}</span><span class="${owed ? "neg" : ""}">${owed ? "owed " : ""}${money(total)}</span></h3>
-      ${list.map(a => `<div class="rowline" style="flex-wrap:wrap">
-        <div style="flex:1;min-width:180px"><input class="nick" data-id="${esc(a.account_id)}" value="${esc(a.nickname || a.name)}" style="width:100%;max-width:300px">
-          <div class="mute" style="margin-top:3px">${esc(SUB[a.subtype] || a.subtype || a.type)} ${a.mask ? "••" + esc(a.mask) : ""}</div></div>
-        <b style="font-variant-numeric:tabular-nums">${money2(Number(a.current_balance || 0))}</b>
-        <div class="btns">${a.type !== "investment" ? `<label class="mute" style="display:flex;gap:6px;align-items:center;font-size:12px">Count in budget <span class="sw"><input type="checkbox" class="acnt" data-id="${esc(a.account_id)}" ${hidden.includes(a.account_id) ? "" : "checked"}><span></span></span></label>` : ""}
-          <button class="mini adet" data-id="${esc(a.account_id)}">Details</button></div></div>`).join("")}</div>`;
-  }).join("") + (manualAll().length ? `<div class="group"><h3><span>Added by you</span><span>${(() => { const t = manualAll().reduce((s, x) => s + (isDebtKind(x.kind) ? -1 : 1) * Number(x.value || 0), 0); return `<span class="${t < 0 ? "neg" : ""}">${t < 0 ? "−" : ""}${money(Math.abs(t))}</span>`; })()}</span></h3>
-      ${manualAll().map(x => `<div class="rowline tap mrow2" data-man="${esc(x.id)}"><div style="flex:1;min-width:0"><b>${esc((MKINDS[x.kind] || [, "•"])[1])} ${esc(x.name)}</b><div class="mute" style="margin-top:3px">${esc(manualLabel(x))} · updated ${fmtDay(x.updated_at)}${x.notes ? " · " + esc(x.notes) : ""}</div></div>
-        <b class="${isDebtKind(x.kind) ? "neg" : ""}" style="font-variant-numeric:tabular-nums">${isDebtKind(x.kind) ? "−" : ""}${money2(Number(x.value || 0))}</b><button class="mini">Update</button></div>`).join("")}</div>` : "")
-    + (nEmpty ? `<div class="mute" style="margin-top:12px;font-size:13px">${S.showEmpty ? "Showing" : `${nEmpty} empty account${nEmpty > 1 ? "s" : ""} hidden ($0, no activity) ·`} <a href="#" id="toggleEmpty">${S.showEmpty ? "hide empty accounts" : "show"}</a></div>` : "")
+    return `<div class="acgrp">${head(title, total, owed)}${list.map(a => row(a.account_id, a.nickname || a.name,
+      esc(SUB[a.subtype] || a.subtype || a.type) + (a.mask ? " ••" + esc(a.mask) : "") + (a.type !== "investment" && hidden.includes(a.account_id) ? " · not in budget" : ""),
+      money(Number(a.current_balance || 0)))).join("")}</div>`;
+  }).join("") + (manualAll().length ? (() => { const t = manualAll().reduce((s, x) => s + (isDebtKind(x.kind) ? -1 : 1) * Number(x.value || 0), 0);
+      return `<div class="acgrp"><div class="acgh"><span>Added by you</span><span class="${t < 0 ? "neg" : ""}">${t < 0 ? "−" : ""}${money(Math.abs(t))}</span></div>`
+        + manualAll().map(x => row("man:" + x.id, x.name, `${esc(manualLabel(x))} · updated ${fmtDay(x.updated_at)}`, (isDebtKind(x.kind) ? "−" : "") + money(Number(x.value || 0)), isDebtKind(x.kind) ? "neg" : "")).join("") + `</div>`; })() : "")
+    + (nEmpty ? `<div class="mute acmore"><a href="#" class="link" id="toggleEmpty">${S.showEmpty ? "Hide empty accounts" : `${nEmpty} empty account${nEmpty > 1 ? "s" : ""} hidden · show`}</a></div>` : "")
     || `<div class="mute">No accounts linked yet.</div>`;
   if ($("toggleEmpty")) $("toggleEmpty").onclick = e => { e.preventDefault(); S.showEmpty = !S.showEmpty; renderAccts(); renderAcSum(); };
-  $("acctGroups").querySelectorAll(".nick").forEach(i => i.onchange = async () => {
-    const { error } = await db.from("accounts").update({ nickname: i.value.trim() || null }).eq("account_id", i.dataset.id);
+  $("acctGroups").querySelectorAll(".acrow").forEach(r => { r.onclick = () => acctDetail(r.dataset.id); r.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); acctDetail(r.dataset.id); } }; });
+}
+/** The name and "Count in budget" for a linked account, in its sheet (they used to sit on every row of the Accounts page). */
+function acctSetHTML(a) {
+  const off = (S.settings.hidden_accounts || []).includes(a.account_id);
+  return `<h3 class="inch">This account</h3>
+    <div class="rowline acset"><label for="acNick"><span>Name</span></label><input id="acNick" class="acnick" maxlength="60" value="${esc(a.nickname || a.name)}" placeholder="${esc(a.name)}" enterkeyhint="done"></div>
+    ${a.type !== "investment" ? `<div class="rowline acset"><label for="acCount"><span>Count in budget</span><span class="mute">Turn off for money that isn't the household's, like a business account. It stays in net worth.</span></label><span class="sw"><input type="checkbox" id="acCount" ${off ? "" : "checked"}><span></span></span></div>` : ""}`;
+}
+function bindAcctSet(a, title) {
+  $("acNick").onkeydown = e => { if (e.key === "Enter") $("acNick").blur(); };
+  $("acNick").onchange = async () => {
+    const nick = $("acNick").value.trim() || null;
+    const { error } = await db.from("accounts").update({ nickname: nick }).eq("account_id", a.account_id);
     if (error) return toast(error.message, true);
-    S.accts.find(a => a.account_id === i.dataset.id).nickname = i.value.trim() || null; S.filterSig = null; toast("Renamed");
-  });
-  $("acctGroups").querySelectorAll(".acnt").forEach(c => c.onchange = async () => {
-    const set = new Set(S.settings.hidden_accounts || []); c.checked ? set.delete(c.dataset.id) : set.add(c.dataset.id);
+    a.nickname = nick; if (!nick) $("acNick").value = a.name;
+    S.filterSig = null; $("mTitle").textContent = title(a); renderAccts(); renderAcSum(); toast("Renamed");
+  };
+  if ($("acCount")) $("acCount").onchange = async () => {
+    const c = $("acCount"), set = new Set(S.settings.hidden_accounts || []); c.checked ? set.delete(a.account_id) : set.add(a.account_id);
     if (await saveSetting("hidden_accounts", [...set])) { renderAll(); toast(c.checked ? "Counted in budget" : "Left out of budget & cash flow"); }
-  });
-  $("acctGroups").querySelectorAll(".adet").forEach(b => b.onclick = () => acctDetail(b.dataset.id));
-  $("acctGroups").querySelectorAll("[data-man]").forEach(r => r.onclick = () => editManual(manualAll().find(x => x.id === r.dataset.man)));
+    else c.checked = !c.checked;
+  };
 }
 
 // ---------- tags: a trip, an event or a project, across categories, with its own budget ----------
@@ -5364,7 +5387,9 @@ function openInvAcct(id) {
     <p class="mute ivsrc" id="iaSrc"></p>
     <h3 class="inch">Holdings</h3><div id="iaHold"></div>
     <h3 class="inch">Activity</h3><div id="iaAct"></div>
-    <h3 class="inch">Past values</h3><div id="iaPast"></div>`);
+    <h3 class="inch">Past values</h3><div id="iaPast"></div>
+    ${acctSetHTML(a)}`);
+  bindAcctSet(a, invName);
   const draw = () => {
     const s = invSeries(a), ser = [{ a, ...s }];
     drawInvPanel({ days: s.days, vals: s.vals, start: s.start, ser, range: S.invAR, ids: { range: "iaRange", val: "iaVal", ch: "iaCh", canvas: "cInvA", key: "iaKey", grid: "iaGrid", hook: "iaHead" } });
