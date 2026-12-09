@@ -1516,28 +1516,49 @@ $("rangeBtn").onclick = () => {
 };
 
 // ---------- data ----------
+/** Every row of a table, 1,000 at a time. A page that fails is tried twice more (a phone waking up often drops its
+ *  first requests); if it still fails this throws, so a dropped connection never reads as "no rows". */
 async function fetchAll(table, order) {
   let all = [], from = 0;
   for (;;) {
-    const { data, error } = await db.from(table).select("*").order(order, { ascending: false }).range(from, from + 999);
-    if (error) { toast(error.message, true); break; }
+    let data = null, error = null;
+    for (let t = 0; t < 3; t++) {
+      if (t) await new Promise(r => setTimeout(r, t * 1200));
+      try { ({ data, error } = await db.from(table).select("*").order(order, { ascending: false }).range(from, from + 999)); }
+      catch (e) { error = e; }
+      if (!error && Array.isArray(data)) break;
+      error = error || new Error("No data");
+    }
+    if (error) throw error;
     all = all.concat(data); if (data.length < 1000) break; from += 1000;
   }
   return all;
 }
+/** One query, tried up to three times; null if it never worked (the caller then keeps what it already had). */
+async function fetchOne(make) {
+  for (let t = 0; t < 3; t++) {
+    if (t) await new Promise(r => setTimeout(r, t * 1200));
+    try { const r = await make(); if (!r.error) return r; } catch (e) {}
+  }
+  return null;
+}
 async function load() {
   if (!S.user) { try { const { data } = await db.auth.getUser(); S.user = data.user; } catch (e) {} } // e.g. after Face ID sign-in
+  // anything that fails to load keeps what the app already had (null here), and the whole load is tried again shortly
+  let failed = false;
+  const all_ = p => p.catch(() => { failed = true; return null; });
+  const one = make => fetchOne(make).then(r => { if (!r) failed = true; return r; });
   const [tx, ac, bu, go_, sn, ru, ho, it, mr, st] = await Promise.all([
-    fetchAll("transactions", "date"),
-    db.from("accounts").select("*").order("name"),
-    db.from("budgets").select("*"),
-    db.from("goals").select("*").eq("active", true).order("created_at"),
-    fetchAll("balance_snapshots", "snap_date"),
-    db.from("recurring_rules").select("*"),
-    db.from("holdings").select("*"),
-    fetchAll("investment_transactions", "date"),
-    db.from("merchant_rules").select("*"),
-    db.from("app_settings").select("*"),
+    all_(fetchAll("transactions", "date")),
+    one(() => db.from("accounts").select("*").order("name")),
+    one(() => db.from("budgets").select("*")),
+    one(() => db.from("goals").select("*").eq("active", true).order("created_at")),
+    all_(fetchAll("balance_snapshots", "snap_date")),
+    one(() => db.from("recurring_rules").select("*")),
+    one(() => db.from("holdings").select("*")),
+    all_(fetchAll("investment_transactions", "date")),
+    one(() => db.from("merchant_rules").select("*")),
+    one(() => db.from("app_settings").select("*")),
   ]);
   try { const { data: iv } = await db.from("inv_values").select("*").order("day"); S.invVals = iv || []; } catch (e) { S.invVals = []; }
   // tags and things added by hand; an empty list (not an error) if the server hasn't been updated for them yet
@@ -1549,14 +1570,22 @@ async function load() {
   const uid = S.user && S.user.id, prev = store.get("hr_owner");
   if (uid && prev && prev !== uid) { forgetLocal(); S.chat = newChat(); S.hist = []; }
   if (uid && prev !== uid) store.set("hr_owner", uid);
-  S.tx = tx.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+  if (tx) S.tx = tx.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
   // a disconnected bank's accounts stay for their history, but their last balances no longer count
-  S.allAccts = ac.data || []; S.accts = S.allAccts.filter(a => !a.disconnected_at);
-  const offAccts = new Set(S.allAccts.filter(a => a.disconnected_at).map(a => a.account_id));
-  S.budgets = bu.data || []; S.goals = go_.data || []; S.snaps = (sn || []).sort((x, y) => x.snap_date < y.snap_date ? -1 : x.snap_date > y.snap_date ? 1 : 0);
-  S.rules = ru.data || []; S.holdings = (ho.data || []).filter(h => !offAccts.has(h.account_id)); S.invtx = it || [];
-  S.mrules = Object.fromEntries((mr.data || []).map(r => [r.match, r]));
-  S.settings = { income_transfers: true, custom_categories: [], hidden_accounts: [], ...Object.fromEntries((st.data || []).map(r => [r.key, r.value])) };
+  if (ac) { S.allAccts = ac.data || []; S.accts = S.allAccts.filter(a => !a.disconnected_at); }
+  const offAccts = new Set((S.allAccts || []).filter(a => a.disconnected_at).map(a => a.account_id));
+  if (bu) S.budgets = bu.data || []; if (go_) S.goals = go_.data || [];
+  if (sn) S.snaps = sn.sort((x, y) => x.snap_date < y.snap_date ? -1 : x.snap_date > y.snap_date ? 1 : 0);
+  if (ru) S.rules = ru.data || []; if (ho) S.holdings = (ho.data || []).filter(h => !offAccts.has(h.account_id)); if (it) S.invtx = it;
+  if (mr) S.mrules = Object.fromEntries((mr.data || []).map(r => [r.match, r]));
+  if (st) S.settings = { income_transfers: true, custom_categories: [], hidden_accounts: [], ...Object.fromEntries((st.data || []).map(r => [r.key, r.value])) };
+  // couldn't reach the server (often a phone just waking up): say so, keep what's shown, and try again by itself
+  S.loadFailed = failed && !tx; clearTimeout(S._retryT);
+  if (failed) {
+    S._retryN = (S._retryN || 0) + 1;
+    if (S._retryN <= 5) S._retryT = setTimeout(() => load().catch(() => {}), Math.min(30000, 2500 * 2 ** (S._retryN - 1)));
+    toast(S.tx.length ? "Couldn't refresh just now. Trying again…" : "Couldn't load your transactions. Trying again…", true);
+  } else S._retryN = 0;
   S.months = [...new Set([...S.tx.map(t => t.date.slice(0, 7)), todayISO().slice(0, 7)])].sort().reverse();
   if (!S.range) { const saved = store.get("hr_range"); S.range = saved && saved.from ? saved : presetRange(saved && saved.preset); }
   else if (S.range.preset === "all") S.range = presetRange("all");
@@ -3051,8 +3080,10 @@ $("savSetB").onclick = () => openSavSetup();
 
 function renderOverview() {
   const loading = historyStatus().some(b => b.loading);
-  $("coverage").innerHTML = !S.tx.length && S.accts.length && !loading ? `<div class="note">No transactions yet. <a class="link" data-go="settings">Link a bank</a> or import a statement.</div>` : "";
+  $("coverage").innerHTML = S.loadFailed && !S.tx.length ? `<div class="note">Couldn't load your transactions. <a class="link" id="covRetry">Try again</a></div>`
+    : !S.tx.length && S.accts.length && !loading ? `<div class="note">No transactions yet. <a class="link" data-go="settings">Link a bank</a> or import a statement.</div>` : "";
   $("coverage").querySelectorAll("[data-go]").forEach(a => a.onclick = () => go(a.dataset.go));
+  const cr = $("covRetry"); if (cr) cr.onclick = () => { S._retryN = 0; load().catch(() => {}); };
 
   const rtx = rangeTx();
   const spent = netSpend(rtx), inc = incomeOf(rtx), flow = inc - spent;
