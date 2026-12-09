@@ -1227,6 +1227,7 @@ function growBars(root) {
 let hiddenAt = 0;
 function wake() {
   if (!S.loaded) return;
+  if (store.get("hr_syncrun")) followSync();   // a sync started earlier kept going on the server: catch up on it
   document.querySelectorAll(".kpi .big, #rTotal, #rSoon").forEach(el => { cancelAnimationFrame(el._raf); });
   const stale = hiddenAt && Date.now() - hiddenAt > 10 * 60e3;
   hiddenAt = 0;
@@ -1376,7 +1377,7 @@ async function boot() {
   if (session && inviteCode()) clearInvite(); // already signed in: the invite isn't needed
   show(!!session);
   if (session && lockOn()) showLock();
-  if (session) { await load(); resumeOAuth(); }
+  if (session) { await load(); resumeOAuth(); if (store.get("hr_syncrun")) followSync(); }
 }
 function show(on) { $("login").classList.toggle("hidden", on); $("app").classList.toggle("hidden", !on); $("bnav").style.display = on ? "" : "none"; }
 $("loginBtn").onclick = async () => {
@@ -6108,8 +6109,56 @@ async function startReconnect(itemId) {
 function resumeOAuth() { if (location.search.includes("oauth_state_id")) { const t = store.get("plaid_link_token"); if (t) openLink(t, location.href, store.get("plaid_link_item") || undefined); } }
 $("linkBtn").onclick = () => startLink(false);
 $("linkInvBtn").onclick = () => startLink(true);
+/** The sync button. The server runs the whole sync (asks the banks for new activity, collects it, and looks again about
+ *  40 seconds later), so closing the app partway doesn't stop it. The app follows along and reloads as new data lands. */
+function syncSpin(on) { $("syncBtn").classList.toggle("spin", on); $("syncBtn2").disabled = on; }
+let bankSyncT = 0;
 async function doSync() {
-  const b = $("syncBtn"); if (b.classList.contains("spin")) return;
+  if ($("syncBtn").classList.contains("spin")) return;
+  syncSpin(true); toast("Syncing with your banks. It keeps going if you close the app.");
+  let r = null;
+  for (let t = 0; t < 3 && !r; t++) {
+    if (t) await new Promise(x => setTimeout(x, 1500 * t));
+    // a lost answer is safe to ask again: the server starts nothing new while a sync is already going
+    try { r = await fn({ action: "sync_now" }); }
+    catch (e) { if (/unknown action/i.test(e.message)) return legacySync(); if (t === 2) { toast(e.message, true); syncSpin(false); return; } }
+  }
+  const run = r.run || {};
+  store.set("hr_syncrun", { id: run.id, seen: "running", at: Date.now() });
+  followSync();
+}
+/** Read how the server's sync is going; reload when it collects something, and stop when it's done. */
+async function followSync() {
+  clearTimeout(bankSyncT); bankSyncT = 0;
+  const w = store.get("hr_syncrun");
+  if (!w || Date.now() - w.at > 5 * 60e3) { if (w) store.set("hr_syncrun", null); syncSpin(false); return; }
+  syncSpin(true);
+  let v = null, at = null;
+  try { const { data, error } = await db.from("app_settings").select("value, updated_at").eq("key", "sync_run").maybeSingle(); if (error) throw error;
+    v = data && data.value; at = data && data.updated_at; }
+  catch (e) { if (!document.hidden) bankSyncT = setTimeout(followSync, 4000); return; }   // offline for a moment: look again
+  const going = v && v.id === w.id && (v.status === "running" || v.status === "checking") && !(at && Date.now() - Date.parse(at) > 4 * 60e3);
+  const banks = v && v.stuck && v.stuck.length ? `${v.stuck.join(", ")} needs you to sign in again. Tap Reconnect.` : "";
+  if (going) {
+    if (v.status === "checking" && w.seen === "running") {   // first collect is in: show it while the server takes its second look
+      store.set("hr_syncrun", { ...w, seen: "checking" }); try { await load(); } catch (e) {} loadInvHistory(true);
+      toast(banks || (v.notes && v.notes.length ? "Synced, with issues: " + v.notes[0] : "Asked your banks for new activity; checking again in a moment…"), !!(banks || (v.notes && v.notes.length)));
+    }
+    if (!document.hidden) bankSyncT = setTimeout(followSync, 2500);
+    return;
+  }
+  // finished (or replaced by a newer run, or stopped partway): show what's there now
+  store.set("hr_syncrun", null); syncSpin(false);
+  try { await load(); } catch (e) {}   // a drawing hiccup mustn't hide how the sync went
+  if (w.seen === "running") loadInvHistory(true);
+  if (!v || v.id !== w.id) return;
+  if (v.status === "error") toast(v.error ? "Sync didn't finish: " + v.error : "Sync didn't finish. The scheduled syncs will catch up.", true);
+  else if (banks) toast(banks, true);
+  else if (v.status === "done") toast(v.added ? `${v.added} new transaction${v.added > 1 ? "s" : ""} ✓` : "Up to date ✓");
+}
+/** The older sync, run by the app itself: only used if the server hasn't been updated for sync_now yet. */
+async function legacySync() {
+  const b = $("syncBtn");
   b.classList.add("spin"); $("syncBtn2").disabled = true; toast("Syncing with your banks…");
   // 1) ask every bank connection to pull fresh activity from the bank now (Plaid otherwise checks on its own schedule,
   //    sometimes only once a day), 2) collect whatever Plaid already has, 3) about 40 seconds later collect again.
