@@ -1,5 +1,5 @@
 // Headroom service worker: opens instantly / offline from cache, and shows push notifications.
-const VERSION = "headroom-v41";
+const VERSION = "headroom-v42";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/badge-96.png",
   "./vendor/supabase-js-2.119.0.js", "./vendor/chart-4.6.1.umd.min.js"];
 const CDN = "https://cdn.jsdelivr.net/";
@@ -15,11 +15,18 @@ self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  // The app itself: always ask the server first (skipping the browser's short-term cache) so updates show up on the
-  // next open; fall back to the saved copy offline.
+  // The app itself: ask the server first (skipping the browser's short-term cache) so updates show up on the next open.
+  // If the server is slow to answer (a phone waking up), open the saved copy after 1.5 seconds instead of waiting, and
+  // let the server's answer update the saved copy for next time. Offline, the saved copy opens straight away.
   if (url.origin === self.location.origin) {
-    e.respondWith(fetch(req, { cache: "no-cache" }).then(res => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); } return res; })
-      .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match("./index.html"))));
+    const net = fetch(req, { cache: "no-cache" }).then(res => { if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(VERSION).then(c => c.put(req, copy))); } return res; });
+    const saved = () => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === "navigate" ? caches.match("./index.html") : undefined));
+    e.waitUntil(net.catch(() => {}));
+    e.respondWith(new Promise(resolve => {
+      let done = false; const finish = r => { if (!done && r) { done = true; clearTimeout(t); resolve(r); } };
+      const t = setTimeout(() => saved().then(finish), 1500);
+      net.then(finish, () => saved().then(r => { if (r) finish(r); else if (!done) { done = true; resolve(Response.error()); } }));
+    }));
     return;
   }
   // Chart and database libraries: use the saved copy immediately, refresh it in the background.

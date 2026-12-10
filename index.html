@@ -100,6 +100,8 @@ tr.tap:hover td{background:var(--card2)}td.tap{color:var(--accent-d)}td.tap:hove
 .mcard{min-width:150px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;flex:0 0 auto;scroll-snap-align:center;box-shadow:var(--shadow);transition:border-color .2s,transform .2s var(--ease)}
 .mcard:hover{transform:translateY(-2px)}.mcard.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .mcard .mn{font-weight:600;margin-bottom:6px;font-size:14px}.mcard .ln{display:flex;justify-content:space-between;font-size:13px}.mcard .net{margin-top:6px;font-weight:700}
+#lastSync.upd::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-left:6px;vertical-align:middle;opacity:.55;animation:pulse 1s infinite alternate}
+html.calm .mini-bars i{animation:none}
 .mini-bars{display:flex;gap:4px;align-items:flex-end;height:34px;margin-top:8px}.mini-bars i{display:block;width:12px;flex:0 0 12px;border-radius:3px;transform-origin:bottom;animation:grow .7s var(--ease)}
 @keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 .note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px;color:var(--mute)}
@@ -1196,6 +1198,24 @@ const endOfMonth = m => { const [y, mo] = m.split("-").map(Number); return `${m}
 const addMonths = (m, k) => { const [y, mo] = m.split("-").map(Number); const d = new Date(y, mo - 1 + k, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 
+/** The last data each person loaded, kept on this device so Headroom opens straight to it and refreshes behind.
+ *  One person at a time: saving a copy removes any other, and signing out removes it. Kept in IndexedDB (a few MB). */
+const CACHE_V = 1, CACHE_DAYS = 30, AUTH_KEY = "sb-" + new URL(SUPABASE_URL).hostname.split(".")[0] + "-auth-token";
+let _idb = null;
+const cacheDb = () => _idb = _idb || new Promise((res, rej) => { if (!window.indexedDB) return rej(new Error("no IndexedDB"));
+  const r = indexedDB.open("headroom", 1); r.onupgradeneeded = () => r.result.createObjectStore("snap"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })
+  .catch(e => { _idb = null; throw e; });
+const cacheTx = async (mode, fn) => { const d = await cacheDb(); return new Promise((res, rej) => { const t = d.transaction("snap", mode), st = t.objectStore("snap"); let out;
+  const r = fn(st); if (r) r.onsuccess = () => out = r.result; t.oncomplete = () => res(out); t.onerror = t.onabort = () => rej(t.error); }); };
+const cacheGet = uid => cacheTx("readonly", st => st.get(uid)).catch(() => null);
+const cachePut = (uid, json) => cacheTx("readwrite", st => { st.clear(); st.put({ v: CACHE_V, uid, at: new Date().toISOString(), json }, uid); }).catch(() => {});
+const cacheClear = () => cacheTx("readwrite", st => { st.clear(); }).catch(() => {});
+/** Who is signed in on this device, read straight from the saved sign-in (no network), or null. */
+function storedUser() {
+  try { const v = JSON.parse(localStorage.getItem(AUTH_KEY)); if (!v || !v.refresh_token) return null;
+    const u = v.user || (JSON.parse(localStorage.getItem(AUTH_KEY + "-user")) || {}).user; return u && u.id ? u : null; } catch (e) { return null; }
+}
+
 let S = { learn: {}, flags: {}, tx: [], accts: [], budgets: [], goals: [], snaps: [], rules: [], mrules: {}, settings: {}, holdings: [], invtx: [], months: [],
   charts: {}, nwMode: "total", txShow: 60, kind: "", sel: new Set(), selMode: false, internal: new Set(), range: null, tab: "overview" };
 
@@ -1223,7 +1243,7 @@ function countTo(el, v, fmt = money) {
 /** Progress bars render at 0 and grow to their width on the next frame. */
 function growBars(root) {
   const go_ = () => root.querySelectorAll(".bar>i[data-w]").forEach(i => i.style.width = i.dataset.w + "%");
-  if (document.hidden || RM) return go_();
+  if (document.hidden || RM || S._calm) return go_();
   requestAnimationFrame(() => requestAnimationFrame(go_)); setTimeout(go_, 400); // fallback if frames are paused
 }
 /** Coming back to the app (other tab, phone unlock, back button): redraw everything so nothing is left blank. */
@@ -1374,13 +1394,30 @@ $("suBtn").onclick = async () => {
 $("suPw2").addEventListener("keydown", e => { if (e.key === "Enter") $("suBtn").click(); });
 
 async function boot() {
-  const { data: { session } } = await db.auth.getSession();
+  const sessP = db.auth.getSession(), pre = inviteCode() ? null : storedUser();
+  let painted = false;
+  if (pre) { show(true); if (lockOn()) showLock(); painted = await paintCache(pre); if (!painted) show(false); }
+  let session = null; try { ({ data: { session } } = await sessP); } catch (e) {}
+  // still signed in here, but the sign-in couldn't be renewed (no connection yet): keep the saved data up and try again
+  if (painted && !session && (storedUser() || {}).id === pre.id) return resumeLater(pre, 1);
+  // the saved copy belonged to someone who is no longer signed in here: drop it and start clean
+  if (painted && (!session || session.user.id !== pre.id)) { await cacheClear(); location.replace(location.pathname); return; }
   S.user = session ? session.user : null;
   if (!session && inviteCode()) { show(false); return showSignup(); }
   if (session && inviteCode()) clearInvite(); // already signed in: the invite isn't needed
   show(!!session);
-  if (session && lockOn()) showLock();
+  if (session && lockOn() && !painted) showLock();
   if (session) { await load(); resumeOAuth(); if (store.get("hr_syncrun")) followSync(); }
+}
+/** The saved data is on screen but the sign-in couldn't be checked yet: try again shortly, a few times. */
+function resumeLater(pre, n) {
+  toast("Couldn't refresh just now. Trying again…", true);
+  setTimeout(async () => {
+    let session = null; try { ({ data: { session } } = await db.auth.getSession()); } catch (e) {}
+    if (session && session.user.id === pre.id) { S.user = session.user; await load(); resumeOAuth(); if (store.get("hr_syncrun")) followSync(); }
+    else if ((storedUser() || {}).id !== pre.id) { await cacheClear(); location.replace(location.pathname); }
+    else if (n < 6) resumeLater(pre, n + 1);
+  }, Math.min(30000, 2500 * 2 ** (n - 1)));
 }
 function show(on) { $("login").classList.toggle("hidden", on); $("app").classList.toggle("hidden", !on); $("bnav").style.display = on ? "" : "none"; }
 $("loginBtn").onclick = async () => {
@@ -1403,11 +1440,11 @@ function forgetLocal() { PERSONAL_KEYS.forEach(k => { try { localStorage.removeI
 const signOut = async () => {
   try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); const sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
     if (sub) await db.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); } catch (e) {}
-  forgetLocal(); await db.auth.signOut(); location.replace(location.pathname);
+  forgetLocal(); await cacheClear(); await db.auth.signOut(); location.replace(location.pathname);
 };
 $("outBtn").onclick = signOut;
 db.auth.onAuthStateChange(async ev => {
-  if (ev === "SIGNED_OUT") show(false);
+  if (ev === "SIGNED_OUT") { cacheClear(); show(false); }
   if (ev === "PASSWORD_RECOVERY") { const p = prompt("Choose a new password (8+ characters)"); if (p) { const { error } = await db.auth.updateUser({ password: p }); toast(error ? error.message : "Password updated", !!error); } }
 });
 
@@ -1572,8 +1609,16 @@ async function load() {
   try { const { data: adm } = await db.rpc("is_admin"); S.isAdmin = adm === true; } catch (e) { S.isAdmin = false; }
   // things saved on this device belong to whoever was signed in; a different person starts clean
   const uid = S.user && S.user.id, prev = store.get("hr_owner");
-  if (uid && prev && prev !== uid) { forgetLocal(); S.chat = newChat(); S.hist = []; }
+  if (uid && prev && prev !== uid) { forgetLocal(); cacheClear(); S.chat = newChat(); S.hist = []; }
   if (uid && prev !== uid) store.set("hr_owner", uid);
+  // everything arrived: the copy to keep on this device, and whether it's exactly what the saved copy already showed
+  let json = null;
+  if (!failed && uid) { if (tx) tx.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+    try { json = JSON.stringify({ tx, ac: ac.data, bu: bu.data, go: go_.data, sn, ru: ru.data, ho: ho.data, it, mr: mr.data, st: st.data,
+      iv: S.invVals, tags: S.tags, manual: S.manual, mv: S.manualVals, inst: S.inst, items: S.items, adm: S.isAdmin }); } catch (e) { json = null; } }
+  const same = !!json && S.painted && json === S._cacheJson;
+  if (!same) applyFresh();
+  function applyFresh() {
   if (tx) S.tx = tx.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
   // a disconnected bank's accounts stay for their history, but their last balances no longer count
   if (ac) { S.allAccts = ac.data || []; S.accts = S.allAccts.filter(a => !a.disconnected_at); }
@@ -1583,6 +1628,8 @@ async function load() {
   if (ru) S.rules = ru.data || []; if (ho) S.holdings = (ho.data || []).filter(h => !offAccts.has(h.account_id)); if (it) S.invtx = it;
   if (mr) S.mrules = Object.fromEntries((mr.data || []).map(r => [r.match, r]));
   if (st) S.settings = { income_transfers: true, custom_categories: [], hidden_accounts: [], ...Object.fromEntries((st.data || []).map(r => [r.key, r.value])) };
+  }
+  if (json && json !== S._cacheJson) { S._cacheJson = json; setTimeout(() => cachePut(uid, json), 0); }
   // couldn't reach the server (often a phone just waking up): say so, keep what's shown, and try again by itself
   S.loadFailed = failed && !tx; clearTimeout(S._retryT);
   if (failed) {
@@ -1594,14 +1641,41 @@ async function load() {
   if (!S.range) { const saved = store.get("hr_range"); S.range = saved && saved.from ? saved : presetRange(saved && saved.preset); }
   else if (S.range.preset === "all") S.range = presetRange("all");
   const last = S.accts.map(a => a.updated_at).filter(Boolean).sort().pop();
-  $("lastSync").textContent = last ? "Synced " + timeAgo(last) : "";
+  $("lastSync").textContent = last ? "Synced " + timeAgo(last) : ""; $("lastSync").classList.remove("upd");
+  const wasPainted = S.painted && !S.loaded;
   S.loaded = true;
   // pick up an answer that was being written while the app was closed (before drawing, so a drawing hiccup can't stop it)
   if (!S._aiLoaded) { S._aiLoaded = true; loadAi(); setAskCue(); if (S.chat.job) followJob(); startHistory(); }
-  renderAll();
+  if (same) { saveSchedule(); saveCarry(); saveGoalSnap(); saveDigest(); } // what's on screen is already current: only keep the server's copies up to date
+  else if (wasPainted) { document.documentElement.classList.add("calm"); S._calm = true; try { renderAll(); } finally { S._calm = false; } } // swap in quietly
+  else renderAll();
   const h = location.hash.slice(1); if (h && h !== S.tab && document.querySelector(`.pane#p-${h}`)) go(h);
   if (h === "review") goReview(); if (h === "recap") { history.replaceState(null, "", location.pathname + location.search); setTimeout(() => openRecap(), 400); } fabs();
   moveInk(); pollHistory(); loadInvHistory();
+}
+/** Draw the last saved data for this person at once, before anything comes from the server. True if it drew. Nothing is
+ *  sent to the server from here (S.loaded stays false), and load() swaps in fresh data when it arrives. */
+async function paintCache(user) {
+  const rec = await cacheGet(user.id);
+  if (!rec || rec.v !== CACHE_V || rec.uid !== user.id || !(Date.now() - Date.parse(rec.at) < CACHE_DAYS * DAY) || S.loaded) return false;
+  let d; try { d = JSON.parse(rec.json); } catch (e) { return false; }
+  try {
+    S.user = S.user || user;
+    S.tx = d.tx || []; S.allAccts = d.ac || []; S.accts = S.allAccts.filter(a => !a.disconnected_at);
+    const off = new Set(S.allAccts.filter(a => a.disconnected_at).map(a => a.account_id));
+    S.budgets = d.bu || []; S.goals = d.go || []; S.snaps = (d.sn || []).sort((x, y) => x.snap_date < y.snap_date ? -1 : x.snap_date > y.snap_date ? 1 : 0);
+    S.rules = d.ru || []; S.holdings = (d.ho || []).filter(h => !off.has(h.account_id)); S.invtx = d.it || [];
+    S.mrules = Object.fromEntries((d.mr || []).map(r => [r.match, r]));
+    S.settings = { income_transfers: true, custom_categories: [], hidden_accounts: [], ...Object.fromEntries((d.st || []).map(r => [r.key, r.value])) };
+    S.invVals = d.iv || []; S.tags = d.tags || []; S.manual = d.manual || []; S.manualVals = d.mv || []; S.inst = d.inst || {}; S.items = d.items || {}; S.isAdmin = d.adm === true;
+    S.months = [...new Set([...S.tx.map(t => t.date.slice(0, 7)), todayISO().slice(0, 7)])].sort().reverse();
+    if (!S.range) { const saved = store.get("hr_range"); S.range = saved && saved.from ? saved : presetRange(saved && saved.preset); }
+    const last = S.accts.map(a => a.updated_at).filter(Boolean).sort().pop();
+    $("lastSync").textContent = last ? "Synced " + timeAgo(last) : ""; $("lastSync").classList.add("upd");
+    S.painted = true; S._cacheJson = rec.json;
+    renderAll(); renderBankAlert(); moveInk(); fabs();
+    return true;
+  } catch (e) { console.warn("saved data", e); return S.painted === true; }
 }
 /** Bank names, when each was linked, and whether Plaid has finished sending its history. */
 async function loadItemInfo() {
