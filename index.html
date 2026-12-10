@@ -987,6 +987,9 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
       <div class="mute explain" style="margin:8px 0 12px">Charges that repeat on a steady schedule. Tap a name to see its history, or edit and remove anything that is wrong.</div>
       <div class="scroll"><table id="recTbl"></table></div>
     </div>
+    <div class="card" id="recStopCard" hidden><h2>Stopped <span class="hint">&mdash; not counted</span></h2>
+      <div class="mute explain" style="margin-bottom:10px">No charge in over a cycle. Any of these comes back if it charges again.</div>
+      <div class="scroll"><table id="recStopped"></table></div></div>
     <div class="card"><h2>Paychecks</h2>
       <div class="scroll"><table id="payTbl"></table></div></div>
     <div class="card"><h2>Might be recurring <span class="hint">&mdash; not counted above</span></h2>
@@ -2025,7 +2028,8 @@ const AI_TOOLS = {
   recurring_bills() {
     const live = recurringList().live;
     return { monthly_total: r0(live.reduce((s, r) => s + (Number(r.cadence) === 30 ? r.amount : r.amount * 30.44 / (Number(r.cadence) || 30)), 0)),
-      bills: live.map(r => ({ name: r.name, amount: r2(r.amount), how_often: r.cadLabel, next: r.next, category: pretty(r.cat) })),
+      bills: live.map(r => ({ name: r.name, amount: r2(r.amount), how_often: r.cadLabel, next: r.next, ...(r.lateSince ? { late_since: r.lateSince } : {}), category: pretty(r.cat) })),
+      stopped: recurringList().stopped.map(r => ({ name: r.name, amount: r2(r.amount), last_charged: r.last })),
       price_increases: priceChanges().map(p => ({ name: p.name, from: r2(p.from), to: r2(p.to), since: p.date })) };
   },
   upcoming({ days = 14 }) { return { events: upcoming(Math.min(60, days || 14)).map(e => ({ date: e.d, kind: e.kind === "pay" ? "payday" : "bill", name: e.name, amount: r2(e.amt) })) }; },
@@ -3597,6 +3601,13 @@ const cadOf = d => CADENCES.find(c => c.d === Number(d)) || CADENCES[2];
 const SUB_CATS = new Set(["RENT_AND_UTILITIES", "ENTERTAINMENT", "GENERAL_SERVICES", "LOAN_PAYMENTS", "BANK_FEES", "GOVERNMENT_AND_NON_PROFIT"]);
 const mKey = n => "m:" + n.trim().toLowerCase();
 const cKey = (n, a) => "c:" + n.trim().toLowerCase() + "#" + Math.round(a);
+// a store's name as statements print it, minus bank wording and spaces, so "APPLE.COM/BILL CUPERTINO CA" and
+// "APPLE.COM/BILL", or "Withdrawal from DOMINION ENERGY BILLPAY" and "DOMINION ENERGY", can be told apart from other stores
+const BILL_STRIP = /^(withdrawal from|withdrawal|debit card purchase|pos purchase|card purchase|purchase|checkcard|recurring|ach|pos|sq|tst|sp|py)\b[\s*#:-]*/i;
+const billNorm = s => String(s || "").toLowerCase().replace(BILL_STRIP, "").replace(/[^a-z0-9]+/g, "");
+const txNorms = t => [billNorm(t.name), billNorm(t.merchant_name)].filter(x => x.length >= 6);
+const normsMeet = (A, B) => { for (const a of A) for (const b of B) if (a.startsWith(b) || b.startsWith(a)) return true; return false; };
+const lowName = t => (t.merchant_name || t.name || "").trim().toLowerCase();
 
 function nextAfter(last, cadDays) {
   const [y, m, d] = last.split("-").map(Number);
@@ -3635,7 +3646,8 @@ function scoreSeries(name, items, merchDates) {
   const last = dates[dates.length - 1], amount = median(amts);
   let next = nextAfter(last, cad.d), guard = 0;
   while (next < todayISO() && guard++ < 36) next = nextAfter(next, cad.d);
-  return { ok, name, amount, n, last, cat, cadence: cad.d, cadLabel: cad.label, next, key: cKey(name, amount), mkey: mKey(name), auto: true };
+  return { ok, name, amount, n, last, cat, cadence: cad.d, cadLabel: cad.label, next, key: cKey(name, amount), mkey: mKey(name), auto: true,
+    mkeys: [mKey(name)], names: [...new Set(items.map(lowName))], norms: [...new Set(items.flatMap(txNorms))] };
 }
 function detectRecurring() {
   const byMerch = {};
@@ -3661,38 +3673,98 @@ function detectRecurring() {
   return { strong: strong.sort(bySize), weak: weak.sort(bySize) };
 }
 const perMonth = r => r.amount * (30.44 / (r.cadence || 30));
+/** A bill whose store now prints a new name on the statement ("Withdrawal from DOMINION ENERGY BILLPAY" became "DOMINION
+ *  ENERGY") carries on with the charges that keep its schedule under the new name. */
+const VARY_CATS = new Set(["RENT_AND_UTILITIES", "LOAN_PAYMENTS", "GENERAL_SERVICES"]);   // utilities and insurance change amount month to month
+function carryOn(r, pool) {
+  const cad = Number(r.cadence) || 30, band = Math.max(5, Math.round(cad * .2));
+  if (!r.last || dnum(todayISO()) - dnum(r.last) <= cad + band) return r;            // charged on time, nothing to follow
+  const mine = new Set(r.mkeys), later = pool.filter(t => t.date > r.last && !mine.has(t._mk) && normsMeet(t._n, r.norms));
+  const got = []; let last = r.last;
+  for (let g = 0; g < 60 && later.length; g++) {
+    const due = dnum(nextAfter(last, cad));
+    const hit = later.filter(t => t.date > last && Math.abs(dnum(t.date) - due) <= band && (t.vary || Math.abs(t.amount - r.amount) <= Math.max(1, r.amount * .3)))
+      .sort((a, b) => Math.abs(dnum(a.date) - due) - Math.abs(dnum(b.date) - due) || Math.abs(a.amount - r.amount) - Math.abs(b.amount - r.amount))[0];
+    if (!hit) break;
+    got.push(hit); last = hit.date;
+  }
+  if (!got.length) return r;
+  const newest = got[got.length - 1].t;
+  return { ...r, name: (newest.merchant_name || newest.name || r.name).trim(), last, n: r.n + got.length, amount: median(got.slice(-3).map(t => t.amount)),
+    mkeys: [...new Set(r.mkeys.concat(got.map(t => t._mk)))], names: [...new Set(r.names.concat(got.map(t => lowName(t.t))))],
+    norms: [...new Set(r.norms.concat(got.flatMap(t => t._n)))], renamed: true };
+}
+/** Two finds are the same charge when they share a store name, schedule and amount and were last charged within days of each other. */
+const sameBill = (a, b) => (a.mkeys || []).includes(b.mkey) || (b.mkeys || []).includes(a.mkey) || a.last && b.last && Number(a.cadence) === Number(b.cadence) && Math.abs(a.amount - b.amount) <= Math.max(1, Math.max(a.amount, b.amount) * .15)
+  && Math.abs(dnum(a.last) - dnum(b.last)) <= Math.max(3, Math.round((Number(a.cadence) || 30) * .25)) && normsMeet(a.norms, b.norms);
+/** The same charge found under an old and a new statement name shows once: the one charged most recently. */
+function dedupeBills(list) {
+  const out = [];
+  [...list].sort((a, b) => (a.last || "") > (b.last || "") ? -1 : (a.last || "") < (b.last || "") ? 1 : b.n - a.n).forEach(r => {
+    const twin = out.find(k => sameBill(k, r));
+    if (!twin) return out.push({ ...r, twins: [] });
+    twin.twins.push(r); twin.mkeys = [...new Set(twin.mkeys.concat(r.mkeys))]; twin.names = [...new Set(twin.names.concat(r.names))]; twin.norms = [...new Set(twin.norms.concat(r.norms))];
+  });
+  return out;
+}
+/** When a bill is next due, judged from its last charge. A charge that hasn't come yet stays due today for up to a week
+ *  (a few days for weekly ones); after about one and a half cycles with no charge, the bill has stopped. */
+function billTiming(r, userNext) {
+  const cad = Number(r.cadence) || 30, today = todayISO(), grace = Math.min(7, Math.max(2, Math.round(cad * .25)));
+  if (!r.last) return { next: r.next };
+  if (dnum(today) - dnum(r.last) > Math.max(Math.round(cad * 1.5), cad + grace + 3) && !(userNext && userNext >= today)) return { stopped: true };
+  let due = userNext || nextAfter(r.last, cad), g = 0;
+  while (dnum(due) <= dnum(r.last) + Math.round(cad / 2) && g++ < 400) due = nextAfter(due, cad);   // the last charge already paid it
+  while (dnum(today) - dnum(due) > grace && g++ < 400) due = nextAfter(due, cad);
+  return due < today ? { next: today, lateSince: due } : { next: due };
+}
 function recurringList() {
-  if (S._recCache && S._recCache.v === S.tx.length + "|" + S.rules.length + "|" + S._ver) return S._recCache.r;
+  const ver = S.tx.length + "|" + S.rules.length + "|" + S._ver + "|" + todayISO();
+  if (S._recCache && S._recCache.v === ver) return S._recCache.r;
   const { strong, weak } = detectRecurring();
   const ignored = new Set(S.rules.filter(r => r.status === "ignored").map(r => r.match_key));
   const edits = {}; S.rules.filter(r => r.status === "confirmed").forEach(r => edits[r.match_key] = r);
-  const hidden = [], live = [], maybe = [];
+  const hidden = [], live = [], maybe = [], stopped = [];
+  const isIgn = r => ignored.has(r.mkey) || ignored.has(r.key), editOf = r => [r, ...(r.twins || [])].map(x => edits[x.key] || edits[x.mkey]).find(Boolean);
+  // charges a quiet bill can carry on with: ones from stores whose charges repeat, removed ones included
+  const rep = new Set(strong.concat(weak).map(r => r.mkey));
+  const pool = S.tx.filter(t => t._k === "spend" && rep.has(mKey(t.merchant_name || t.name || ""))).map(t => ({ t, date: t.date, amount: t.amount, vary: VARY_CATS.has(eff(t)),
+    _mk: mKey(t.merchant_name || t.name || ""), _n: txNorms(t) })).filter(t => t._n.length);
+  const keep = list => list.filter(r => !isIgn(r) || (hidden.push(r), false)).map(r => carryOn(r, pool));
+  const S2 = dedupeBills(keep(strong)), W2 = dedupeBills(keep(weak)).filter(w => !S2.some(s => sameBill(s, w)));
   const place = (r, fromWeak) => {
-    if (ignored.has(r.mkey) || ignored.has(r.key)) { hidden.push(r); return; }
-    const e = edits[r.key] || edits[r.mkey];
+    const e = editOf(r);
     if (e) {
-      live.push({ ...r, name: e.display_name || r.name, amount: e.amount != null ? Number(e.amount) : r.amount,
-        cadence: e.cadence_days || r.cadence, cadLabel: cadOf(e.cadence_days || r.cadence).label,
-        next: e.next_date || r.next, cat: e.category || r.cat, ruleKey: e.match_key, edited: true });
-    } else if (fromWeak) maybe.push(r);
-    else live.push(r);
+      const cad = e.cadence_days || r.cadence, x = { ...r, name: e.display_name || r.name, amount: e.amount != null ? Number(e.amount) : r.amount,
+        cadence: cad, cadLabel: cadOf(cad).label, cat: e.category || r.cat, ruleKey: e.match_key, edited: true };
+      const tm = billTiming(x, e.next_date || null);
+      if (tm.stopped) stopped.push(x); else live.push({ ...x, ...tm });
+    } else {
+      const tm = billTiming(r);
+      if (tm.stopped) { if (!fromWeak) stopped.push(r); }
+      else (fromWeak ? maybe : live).push({ ...r, ...tm });
+    }
   };
-  strong.forEach(r => place(r, false));
-  weak.forEach(r => place(r, true));
+  S2.forEach(r => place(r, false));
+  W2.forEach(r => place(r, true));
   S.rules.filter(r => r.status === "manual").forEach(r => live.push({
     name: r.display_name || "Untitled", amount: Number(r.amount || 0), n: 0, last: null, cat: r.category || "OTHER",
     cadence: r.cadence_days || 30, cadLabel: cadOf(r.cadence_days || 30).label, next: r.next_date || null,
-    key: r.match_key, mkey: r.match_key, ruleKey: r.match_key, manual: true,
+    key: r.match_key, mkey: r.match_key, ruleKey: r.match_key, manual: true, mkeys: [r.match_key], names: [], norms: [],
   }));
+  // a removed name that now belongs to a bill that's still listed (an old or new statement name of it) isn't shown as removed
+  const carried = new Set(live.concat(maybe).flatMap(r => r.mkeys || []));
   const shown = new Set(hidden.map(r => r.mkey).concat(hidden.map(r => r.key)));
   S.rules.filter(r => r.status === "ignored" && !shown.has(r.match_key)).forEach(r =>
     hidden.push({ name: r.display_name || r.match_key.replace(/^[mcx]:/, ""), amount: Number(r.amount || 0), mkey: r.match_key, key: r.match_key, orphan: true }));
   const seenH = new Set(), uniqHidden = [];
-  hidden.forEach(r => { const k = r.mkey + "|" + r.name; if (!seenH.has(k)) { seenH.add(k); uniqHidden.push(r); } });
-  const res = { live: live.sort((a, b) => perMonth(b) - perMonth(a)), maybe, hidden: uniqHidden };
-  S._recCache = { v: S.tx.length + "|" + S.rules.length + "|" + S._ver, r: res };
+  hidden.forEach(r => { const k = r.mkey + "|" + r.name; if (!seenH.has(k) && !carried.has(r.mkey)) { seenH.add(k); uniqHidden.push(r); } });
+  const res = { live: live.sort((a, b) => perMonth(b) - perMonth(a)), maybe, hidden: uniqHidden, stopped: dedupeBills(stopped).sort((a, b) => a.last < b.last ? 1 : -1) };
+  S._recCache = { v: ver, r: res };
   return res;
 }
+/** Every name a listed bill's charges have used, lowercased, so its charges are recognised as that bill. */
+const billNames = () => new Set(recurringList().live.flatMap(r => [String(r.name).trim().toLowerCase(), ...(r.names || [])]));
 async function saveRule(row) {
   const { error } = await db.from("recurring_rules").upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: "user_id,match_key" });
   if (error) return toast(error.message, true);
@@ -3732,12 +3804,12 @@ function recEditor(r) {
   $("rCancel").onclick = () => closeLayer("sheet");
 }
 function merchantHistory(r) {
-  const key = r.name.trim().toLowerCase();
-  drillTx(r.name, `${r.cadLabel} · about ${money2(r.amount)} each time`, () => S.tx.filter(t => isSpendish(t) && ((t.merchant_name || t.name || "").trim().toLowerCase() === key || tname(t).toLowerCase() === key)));
+  const keys = new Set([r.name.trim().toLowerCase(), ...(r.names || [])]);
+  drillTx(r.name, `${r.cadLabel} · about ${money2(r.amount)} each time`, () => S.tx.filter(t => isSpendish(t) && (keys.has(lowName(t)) || keys.has(tname(t).toLowerCase()))));
 }
 function renderRecurring() {
   renderPaychecks();
-  const { live, maybe, hidden } = recurringList();
+  const { live, maybe, hidden, stopped } = recurringList();
   const today = todayISO(), in30 = dstr(dnum(today) + 30);
   countTo($("rTotal"), live.reduce((s, r) => s + perMonth(r), 0));
   $("rTotalSub").textContent = live.some(r => r.cadence !== 30) ? "weekly and yearly items converted to a monthly figure" : "";
@@ -3748,7 +3820,7 @@ function renderRecurring() {
   $("recTbl").innerHTML = live.length ? `<tr><th>Name</th><th>Category</th><th>How often</th><th>Next due</th><th class="num">Amount</th><th></th></tr>` +
     live.map((r, i) => `<tr data-i="${i}"><td class="tap lnk">${esc(r.name)} ${r.manual ? '<span class="pill">added</span>' : r.edited ? '<span class="pill ok">edited</span>' : ""}</td>
       <td class="mute">${esc(pretty(r.cat))}</td><td class="mute">${esc(r.cadLabel)}${r.n ? `<span class="seen"> · seen ${r.n}×</span>` : ""}</td>
-      <td style="white-space:nowrap">${r.next ? `${esc(shortDate(r.next))}<div class="mute">${inDays(r.next)}</div>` : '<span class="mute">–</span>'}</td><td class="num">${money2(r.amount)}</td>
+      <td style="white-space:nowrap">${r.lateSince ? `<span class="pill warn">Late</span><div class="mute">was due ${esc(shortDate(r.lateSince))}</div>` : r.next ? `${esc(shortDate(r.next))}<div class="mute">${inDays(r.next)}</div>` : '<span class="mute">–</span>'}</td><td class="num">${money2(r.amount)}</td>
       <td class="num" style="white-space:nowrap"><button class="mini edit" data-i="${i}">Edit</button> <button class="mini del" data-i="${i}" title="Not a recurring charge">&times;</button></td></tr>`).join("")
     : `<tr><td class="mute">Nothing tracked yet. Add one, or keep a suggestion below.</td></tr>`;
   $("recTbl").querySelectorAll(".lnk").forEach(td => td.onclick = () => merchantHistory(live[td.parentElement.dataset.i]));
@@ -3768,6 +3840,9 @@ function renderRecurring() {
     b.onclick = () => saveRule({ match_key: r.key, status: "confirmed", display_name: r.name, amount: r.amount, cadence_days: r.cadence, next_date: r.next, category: r.cat }); });
   $("recSuggest").querySelectorAll(".no").forEach(b => { const r = maybe[b.dataset.i];
     b.onclick = () => saveRule({ match_key: r.mkey, status: "ignored", display_name: r.name, amount: r.amount, category: r.cat }); });
+  $("recStopCard").hidden = !stopped.length;
+  $("recStopped").innerHTML = stopped.map((r, i) => `<tr data-i="${i}"><td class="tap lnk3">${esc(r.name)}</td><td class="mute">Last charged ${esc(shortDate(r.last))}</td><td class="num">${money2(r.amount)}</td></tr>`).join("");
+  $("recStopped").querySelectorAll(".lnk3").forEach(td => td.onclick = () => merchantHistory(stopped[td.parentElement.dataset.i]));
   $("recHidden").innerHTML = hidden.length
     ? hidden.map(r => `<div class="rowline"><span>${esc(r.name)} <span class="mute">${r.amount ? money2(r.amount) : ""}</span></span>
         <button class="mini back" data-k="${esc(ignoredKeyFor(r))}">Put back</button></div>`).join("")
@@ -3906,8 +3981,8 @@ function computeFlags() {
 function priceChanges() {
   const out = [], cut = dstr(dnum(todayISO()) - 45);
   recurringList().live.filter(r => r.auto).forEach(r => {
-    const key = r.name.trim().toLowerCase();
-    const ch = S.tx.filter(t => t._k === "spend" && (t.merchant_name || t.name || "").trim().toLowerCase() === key && Math.abs(t.amount - r.amount) <= r.amount * .35)
+    const keys = new Set([r.name.trim().toLowerCase(), ...(r.names || [])]);
+    const ch = S.tx.filter(t => t._k === "spend" && keys.has(lowName(t)) && Math.abs(t.amount - r.amount) <= r.amount * .35)
       .sort((a, b) => a.date < b.date ? -1 : 1);
     if (ch.length < 3) return;
     const same = (x, y) => Math.abs(x.amount - y.amount) < 0.01, b = ch[ch.length - 1];
@@ -4269,7 +4344,7 @@ function recapData(m) {
   const ups = changes.filter(x => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 3), downs = changes.filter(x => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 3);
   const bud = S.budgets.filter(b => !NOT_BUDGETED.includes(b.category) && Number(b.monthly_amount) > 0);
   const within = bud.filter(b => (sp[b.category] || 0) <= Number(b.monthly_amount) + carryWith(b, m) + .5);
-  const bills = new Set(recurringList().live.map(x => String(x.name).toLowerCase()));   // rent and other bills aren't "purchases"
+  const bills = billNames();   // rent and other bills aren't "purchases"
   const biggest = monthTx(m).filter(t => t._k === "spend" && !["RENT_AND_UTILITIES", "LOAN_PAYMENTS"].includes(eff(t)) && !bills.has(tname(t).toLowerCase()))
     .sort((a, b) => b.amount - a.amount)[0] || null;
   let nw = null; try { const s2 = nwSeries(false), i0 = s2.labels.findIndex(d => d >= m + "-01"), i1 = s2.labels.map(d => d <= endOfMonth(m)).lastIndexOf(true);
@@ -4307,9 +4382,9 @@ function openRecap(m) {
 // ---------- bills on their dates (shared by the spend-pace line and the monthly plan) ----------
 /** Matches a charge to a recurring bill the way the Recurring list finds them: same store, about the same amount. */
 function billMatcher() {
-  const keys = recurringList().live.map(r => ({ r, mk: r.mkey, amt: Number(r.amount) || 0 }));
+  const keys = recurringList().live.map(r => ({ r, mks: new Set(r.mkeys || [r.mkey]), amt: Number(r.amount) || 0 }));
   return t => { if (t._k !== "spend") return null; const k = mKey(t.merchant_name || t.name || "");
-    const hit = keys.find(x => x.mk === k && Math.abs(t.amount - x.amt) <= Math.max(1, x.amt * .25)); return hit ? hit.r : null; };
+    const hit = keys.find(x => x.mks.has(k) && Math.abs(t.amount - x.amt) <= Math.max(1, x.amt * (VARY_CATS.has(x.r.cat) ? .6 : .25))); return hit ? hit.r : null; };
 }
 /** Month m's bills on their dates: the charges already made, then the ones still expected before the month ends. */
 function billSchedule(m) {
@@ -4582,7 +4657,7 @@ function insightItems() {
   // 2. budget pace
   if (day >= 5) {
     // bills that come once a month aren't extrapolated -- only day-to-day spending is
-    const bud = Object.fromEntries(S.budgets.map(b => [b.category, Number(b.monthly_amount) + carryWith(b, cur)])), fixed = new Set(recurringList().live.map(r => r.name.trim().toLowerCase()));
+    const bud = Object.fromEntries(S.budgets.map(b => [b.category, Number(b.monthly_amount) + carryWith(b, cur)])), fixed = billNames();
     const ctx = monthTx(cur).filter(isSpendish), key = t => bud[eff(t)] ? eff(t) : NOT_BUDGETED.includes(eff(t)) ? null : "__OTHER";
     const isFixed = t => fixed.has((t.merchant_name || t.name || "").trim().toLowerCase()) || fixed.has(tname(t).trim().toLowerCase());
     const sp = sumBy(ctx, key, t => t.amount), fx = sumBy(ctx.filter(isFixed), key, t => t.amount);
