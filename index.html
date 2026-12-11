@@ -435,6 +435,11 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
 .recapcard .rl{font-size:14px;color:var(--mute);margin-top:4px}.recapcard .rl b{font-weight:600}.recapcard .go{font-size:14px;font-weight:600;color:var(--accent-d);margin-top:6px}
 .rgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 10px}.rgrid div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}
 .rgrid .mute{font-size:12px}.rgrid b{font-size:18px;letter-spacing:-.01em}.rnote{margin:6px 0;line-height:1.5}
+/* year in review: kept each month as bars around a zero line, tap one for that month's recap */
+.yrbars{display:flex;gap:2px;margin-top:6px}.yrb{flex:1;min-width:0;background:none;border:0;padding:4px 0 2px;border-radius:8px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+.yrb:hover{background:var(--soft)}.yrc{position:relative;height:58px;width:100%}.yrc i{position:absolute;left:50%;width:10px;margin-left:-5px;background:var(--accent);border-radius:2px}
+.yrc i.neg{background:var(--bad)}.yrc .z{position:absolute;left:0;right:0;height:1px;background:var(--line)}.yrsm{font-size:13px;margin:6px 0;line-height:1.45}
+.yrcats .trrow:first-child{border-top:0}
 .leftcard{position:relative;cursor:pointer;padding:14px 16px}
 .leftcard .lt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-right:18px}.leftcard .lt b{font-size:24px;letter-spacing:-.02em}
 .leftcard .ls{font-size:13.5px;color:var(--mute);margin-top:2px;padding-right:18px}.leftcard .ls b{color:var(--text);font-weight:600}
@@ -980,7 +985,7 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
       <div class="chartbox" style="height:240px"><canvas id="cStack"></canvas></div>
       <div class="trlist" id="trList"></div>
     </div>
-    <div class="card"><h2>Month by month</h2><div class="scroll"><table id="monthTbl"></table></div></div>
+    <div class="card"><div class="trhead"><h2 style="margin:0">Month by month</h2><button class="mini" id="yrBtn" hidden></button></div><div class="scroll"><table id="monthTbl"></table></div></div>
     <div class="card" id="cmCard"><div class="trhead"><h2 style="margin:0">Category by month</h2><button class="mini mobonly" id="cmToggle">Show table</button></div><div class="scroll" id="cmWrap"><table id="catMonthTbl"></table></div></div>
   </div>
 
@@ -3675,6 +3680,7 @@ function renderTrends() {
   { let n = $("monthNote"); if (!n) { n = document.createElement("div"); n.id = "monthNote"; n.className = "mute"; $("monthTbl").parentElement.after(n); }
     n.textContent = rows.some(r => !cov.fullMonths.includes(r.m)) ? "* partial month" : ""; }
   $("monthTbl").querySelectorAll("tr[data-m]").forEach(tr => tr.onclick = () => { setMonth(tr.dataset.m); go("overview"); });
+  { const y = yrPick(), b = $("yrBtn"); b.hidden = !yearHas(y); b.textContent = String(y) === todayISO().slice(0, 4) ? `${y} so far` : `${y} in review`; b.onclick = () => openYear(y); }
   // phone: newest 6 months, the rest behind "See all"
   const mt = $("monthTbl"), mrows = [...mt.querySelectorAll("tr[data-m]")], oldBtn = mt.parentElement.parentElement.querySelector(".clampbtn"); if (oldBtn) oldBtn.remove();
   if (isMobile() && mrows.length > 6 && !(S._open || new Set()).has("monthTbl")) {
@@ -4451,6 +4457,7 @@ function recapData(m) {
 }
 function renderRecap() {
   const el = $("recapCard"), today = todayISO(), m = addMonths(today.slice(0, 7), -1);
+  if (renderYearCard(el)) return; el.dataset.k = "month";
   const show = +today.slice(8) <= 7 && S.months.includes(m) && store.get("hr_recap_seen") !== m && monthTx(m).length > 0;
   el.hidden = !show; if (!show) return;
   const r = recapData(m);
@@ -4474,7 +4481,77 @@ function openRecap(m) {
   $("mBody").querySelectorAll("[data-c]").forEach(x => x.onclick = () => drillTx(pretty(x.dataset.c), monthLong(m), () => monthTx(m).filter(t => isSpendish(t) && eff(t) === x.dataset.c), "amt"));
   $("mBody").querySelectorAll("[data-tx]").forEach(x => x.onclick = () => editTx(x.dataset.tx));
   if ($("recapSav")) $("recapSav").onclick = () => { S.savM = m; renderSav(); openSav(m); };
-  store.set("hr_recap_seen", m); $("recapCard").hidden = true;
+  // opening last month's recap counts as seeing its Home card (the year card in January stays until it's opened or dismissed)
+  if (m === addMonths(todayISO().slice(0, 7), -1) && $("recapCard").dataset.k !== "year") { store.set("hr_recap_seen", m); $("recapCard").hidden = true; }
+}
+
+// ---------- year in review: how a calendar year went (Home card Jan 1-14, and a button on Trends' Month by month) ----------
+/** The year to show: this year so far in December, last year the rest of the time. */
+const yrPick = () => { const t = todayISO(), y = +t.slice(0, 4); return t.slice(5, 7) === "12" ? y : y - 1; };
+const yearMonths = y => S.months.filter(m => m.startsWith(y + "-") && m <= todayISO().slice(0, 7)).sort();
+const yearHas = y => S.tx.filter(t => t.date.startsWith(y + "-")).length >= 10;
+function yearData(y) {
+  const ys = String(y), today = todayISO(), partial = ys === today.slice(0, 4), end = partial ? today : ys + "-12-31";
+  const list = S.tx.filter(t => t.date.startsWith(ys + "-")), ms = yearMonths(y).filter(m => monthTx(m).length);
+  const inc = incomeOf(list), sp = netSpend(list), net = inc - sp, months = ms.map(monthStats);
+  // with the 401(k): the same sums the savings card makes, month by month
+  const sv = ms.map(savingsFor), on = sv.some(v => v.on), saved = sv.reduce((s, v) => s + v.saved, 0), all = sv.reduce((s, v) => s + v.all, 0);
+  const tot = sumBy(list.filter(isSpendish), eff, t => t.amount);
+  const cats = Object.keys(tot).filter(c => tot[c] > .5).sort((a, b) => tot[b] - tot[a]).map(c => ({ c, v: tot[c] }));
+  // net worth from the last day of the year before (or where the history starts) to the year's end, leaving out accounts joining
+  let nw = null; try { const s = nwSeries(false), i1 = s.labels.map(d => d <= end).lastIndexOf(true); let i0 = s.labels.map(d => d < ys + "-01-01").lastIndexOf(true);
+    const from = i0 < 0 && s.labels[0] > ys + "-01-02" ? s.labels[0] : null; if (i0 < 0) i0 = 0;
+    if (i1 > i0) nw = { d: nwDelta(s, i0, i1), v1: s.vals[i1], from }; } catch (e) {}
+  // banks and cards whose history in Headroom starts partway through the year
+  const first = {}, n = {}; S.tx.forEach(t => { const a = t.account_id; if (!a || String(t.transaction_id).startsWith("man-")) return; n[a] = (n[a] || 0) + 1; if (!first[a] || t.date < first[a]) first[a] = t.date; });
+  const min = coverage().min, from = min && min > ys + "-01-07" ? min : null;
+  const late = S.accts.filter(a => ["depository", "credit"].includes(a.type) && n[a.account_id] >= 10 && first[a.account_id] > ys + "-01-07" && first[a.account_id] <= end && first[a.account_id] !== from)
+    .map(a => ({ name: a.nickname || a.name, since: first[a.account_id] })).sort((a, b) => a.since < b.since ? -1 : 1);
+  return { y, partial, end, ms, months, inc, sp, net, rate: inc > 0 ? net / inc : null, on, saved, totalRate: on && all > 0 ? saved / all : null, cats, nw, from, late };
+}
+const andList = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+function renderYearCard(el) {
+  const t = todayISO(), y = +t.slice(0, 4) - 1;
+  if (t.slice(5, 7) !== "01" || +t.slice(8) > 14 || store.get("hr_yr_seen") === String(y) || !yearHas(y)) return false;
+  const r = yearData(y); el.hidden = false; el.dataset.k = "year";
+  el.innerHTML = `<div class="rh"><span>📅 ${y} in review</span><button class="mini ghost" id="recapX" aria-label="Dismiss">×</button></div>
+    <div class="rl">${r.net >= 0 ? `You kept <b class="pos">${money(r.net)}</b>${r.rate != null ? ` (${Math.round(r.rate * 100)}% of what came in)` : ""}` : `You spent <b class="neg">${money(-r.net)}</b> more than came in`}${r.nw ? ` · net worth ${r.nw.d >= 0 ? "up" : "down"} ${money(Math.abs(r.nw.d))}` : ""}</div>
+    <div class="go">See your year ›</div>`;
+  el.onclick = e => { if (e.target.id === "recapX") { e.stopPropagation(); store.set("hr_yr_seen", String(y)); renderRecap(); return; } store.set("hr_yr_seen", String(y)); openYear(y); renderRecap(); };
+  return true;
+}
+/** Kept each month as a bar above (kept) or below (spent more than came in) a zero line. */
+function yrBarsHTML(r) {
+  const up = Math.max(0, ...r.months.map(x => x.net)), dn = Math.max(0, ...r.months.map(x => -x.net)), span = up + dn || 1, z = dn / span * 100;
+  return `<div class="yrbars">${r.months.map(x => { const h = Math.max(x.net ? 3 : 0, Math.abs(x.net) / span * 100);
+    return `<button class="yrb" data-ym="${x.m}" aria-label="${esc(monthLong(x.m))}: ${x.net >= 0 ? `kept ${esc(money(x.net))}` : `spent ${esc(money(-x.net))} more than came in`}">
+      <span class="yrc"><span class="z" style="bottom:${z.toFixed(1)}%"></span><i class="${x.net < 0 ? "neg" : ""}" style="${x.net < 0 ? `top:${(100 - z).toFixed(1)}%` : `bottom:${z.toFixed(1)}%`};height:${h.toFixed(1)}%"></i></span>
+      <span class="stl">${monthShort(x.m).slice(0, 1)}</span></button>`; }).join("")}</div>`;
+}
+function openYear(y) {
+  const r = yearData(y), ys = String(y), name = r.partial ? `${y} so far` : `${y} in review`, top = r.cats.slice(0, 5), rest = r.cats.slice(5);
+  const best = r.months.filter(x => x.net > 0).sort((a, b) => b.net - a.net)[0], lows = r.months.filter(x => x.net < 0);
+  const perMo = r.ms.length || 1, hi = top.length ? top[0].v : 1;
+  const cov = [r.from ? `Headroom has your activity from ${shortDate(r.from)}, so this year counts from then.` : "",
+    ...Object.entries(r.late.reduce((o, a) => ((o[a.since] = o[a.since] || []).push(a.name), o), {}))
+      .map(([d, ns]) => `${andList(ns)} count${ns.length === 1 ? "s" : ""} from ${shortDate(d)}, when ${ns.length === 1 ? "its" : "their"} history starts here.`)].filter(Boolean).join(" ");
+  openModal(name, r.partial ? `Jan 1 – ${shortDate(r.end)}` : `Jan 1 – Dec 31, ${y}`, `
+    <div class="rgrid"><div><span class="mute">Earned</span><b class="pos">${money(r.inc)}</b></div><div><span class="mute">Spent</span><b>${money(r.sp)}</b></div>
+      <div><span class="mute">Kept</span><b class="${r.net < 0 ? "neg" : "pos"}">${money(r.net)}</b>${r.rate != null ? `<span class="mute">${pctTxt(r.rate)}</span>` : ""}</div></div>
+    ${r.on && r.totalRate != null ? `<p class="rnote">With your 401(k), you saved <b>${money(r.saved)}</b>, ${pctTxt(r.totalRate)} of all your pay.</p>` : ""}
+    ${r.nw ? `<p class="rnote">Net worth ${r.nw.d >= 0 ? "grew" : "fell"} <b>${money(Math.abs(r.nw.d))}</b>${r.nw.from ? ` since ${esc(shortDate(r.nw.from))}` : ""}, to ${money(r.nw.v1)}.</p>` : ""}
+    ${r.months.length > 1 ? `<h3 class="inch">Kept each month</h3>${yrBarsHTML(r)}
+      <p class="mute yrsm">${[best ? `Most kept: ${monthShort(best.m)}, ${money(best.net)}.` : "", lows.length ? `Spent more than came in: ${andList(lows.map(x => monthShort(x.m)))}.` : ""].filter(Boolean).join(" ")}</p>` : ""}
+    ${top.length ? `<h3 class="inch">Where it went</h3><div class="yrcats">${top.map(x => { const col = catColor(x.c);
+      return `<div class="trrow" data-yc="${esc(x.c)}"><i style="background:${col}"></i><span class="tn"><b>${esc(pretty(x.c))}</b><span class="mute">${r.sp > 0 ? pctTxt(x.v / r.sp) + " of spending · " : ""}${money(x.v / perMo)} a month</span></span>
+        <span class="ta">${money(x.v)}</span><span class="tb"><span style="width:${Math.max(2, Math.round(x.v / hi * 100))}%;background:${col}"></span></span></div>`; }).join("")}</div>
+      ${rest.length ? `<p class="mute yrsm">${rest.length} other categor${rest.length === 1 ? "y" : "ies"}: ${money(rest.reduce((s, x) => s + x.v, 0))}</p>` : ""}` : ""}
+    ${cov ? `<p class="mute yrsm">${esc(cov)}</p>` : ""}
+    ${!r.partial && r.ms.includes(ys + "-12") ? `<p class="rnote"><a class="link" id="yrDec">December in review ›</a></p>` : ""}`);
+  $("mBody").querySelectorAll("[data-ym]").forEach(b => b.onclick = () => openRecap(b.dataset.ym));
+  $("mBody").querySelectorAll("[data-yc]").forEach(x => x.onclick = () => drillTx(pretty(x.dataset.yc), name,
+    () => S.tx.filter(t => t.date.startsWith(ys + "-") && isSpendish(t) && eff(t) === x.dataset.yc), "amt"));
+  if ($("yrDec")) $("yrDec").onclick = () => openRecap(ys + "-12");
 }
 
 // ---------- bills on their dates (shared by the spend-pace line and the monthly plan) ----------
@@ -5456,6 +5533,7 @@ async function loadInvHistory(force) {
     const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || r.statusText);
     S.invHist = { at: j.at, day: todayISO(), uid, accounts: j.accounts || [] }; store.set("hr_invhist", S.invHist);
     renderInvest(); renderGI(); renderSav(); if (S.tab === "overview") drawNetWorth();
+    if ($("recapCard").dataset.k === "year") renderRecap(); // its net worth change counts investment history
   } catch (e) { S.invHistErr = e.message; } finally { S._invLoading = false; }
 }
 /** One account's daily values: rebuilt history, recorded balances from the first day one was saved, and any past values
