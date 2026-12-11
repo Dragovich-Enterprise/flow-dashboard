@@ -6578,7 +6578,7 @@ async function renderPush() {
   else if ("Notification" in window && Notification.permission === "denied") { st.textContent = "Notifications are blocked for Headroom. Turn them back on in your phone's Settings → Notifications → Headroom."; $("pushOn").classList.add("hidden"); }
   else st.textContent = "Get alerts on this device for big or double charges, budgets, bills and paydays.";
 }
-$("pushOn").onclick = async () => {
+async function turnOnPush() {
   try {
     if (!pushSupported()) return toast("This browser can't receive notifications", true);
     const perm = await Notification.requestPermission();
@@ -6591,7 +6591,8 @@ $("pushOn").onclick = async () => {
     await renderPush(); toast("Notifications on — sending a test…");
     await fnNotify({ action: "test" });
   } catch (e) { toast("Couldn't turn on notifications: " + (e.message || e), true); }
-};
+}
+$("pushOn").onclick = async () => { await turnOnPush(); renderInstallHint(); };
 $("pushTest").onclick = async () => { try { const r = await fnNotify({ action: "test" }); toast(r.delivered ? "Test sent — check your notifications" : "No device received it: " + (r.errors[0] || "try turning notifications off and on"), !r.delivered); } catch (e) { toast(e.message, true); } };
 $("pushOff").onclick = async () => {
   const sub = await currentSub(); if (sub) { await db.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
@@ -6601,7 +6602,7 @@ const savePrefs = async () => { const p = { ...(S.settings.notify || {}) }; docu
   if (await saveSetting("notify", p)) toast("Notification settings saved"); };
 document.querySelectorAll("[data-np]").forEach(i => i.onchange = savePrefs); $("npAmt").onchange = savePrefs; $("npLow").onchange = () => { savePrefs(); renderForecast(); };
 
-/** The server sends "bill due tomorrow" and "payday" alerts from this schedule, so keep it current whenever the app opens. */
+/** The server works out bills and paydays itself each run; this saved copy is only its fallback if that ever fails. */
 function saveSchedule() {
   if (!S.loaded) return;
   const events = upcoming(35).map(e => ({ d: e.d, name: e.name, amt: Math.round(e.amt * 100) / 100, kind: e.kind }));
@@ -6609,11 +6610,20 @@ function saveSchedule() {
   const prev = S.settings.upcoming || {};
   if (JSON.stringify(prev.events) !== JSON.stringify(events) || JSON.stringify(prev.forecast || null) !== JSON.stringify(forecast)) saveSetting("upcoming", { events, forecast, at: new Date().toISOString() });
 }
-function renderInstallHint() {
+async function renderInstallHint() {
   const el = $("installHint"); if (!el) return;
   const show = isIOS && !standalone() && !store.get("hr_install_dismissed");
-  el.innerHTML = show ? `<div class="install"><img src="icons/icon-180.png" alt=""><div><b>Install Headroom</b><div class="mute">Tap <b>Share</b> then <b>Add to Home Screen</b> to use it like an app and get notifications.</div></div><button class="mini ghost x" id="instX" aria-label="Dismiss">&times;</button></div>` : "";
+  // once a bank is linked, offer alerts on this phone in one tap (they arrive even on days Headroom isn't opened)
+  let alerts = false;
+  if (!show && S.loaded && S.accts.length && pushSupported() && Notification.permission !== "denied" && !store.get("hr_alerts_dismissed")) {
+    let sub = null; try { sub = await currentSub(); } catch {}
+    alerts = !(sub && Notification.permission === "granted");
+  }
+  el.innerHTML = show ? `<div class="install"><img src="icons/icon-180.png" alt=""><div><b>Install Headroom</b><div class="mute">Tap <b>Share</b> then <b>Add to Home Screen</b> to use it like an app and get notifications.</div></div><button class="mini ghost x" id="instX" aria-label="Dismiss">&times;</button></div>`
+    : alerts ? `<div class="install"><img src="icons/icon-180.png" alt=""><div><b>Get alerts on this phone</b><div class="mute">Bills due, paydays and big charges.</div></div><button class="mini primary" id="alertsOn" style="margin-left:auto">Turn on</button><button class="mini ghost" id="alertsX" aria-label="Dismiss">&times;</button></div>` : "";
   if ($("instX")) $("instX").onclick = () => { store.set("hr_install_dismissed", true); renderInstallHint(); };
+  if ($("alertsX")) $("alertsX").onclick = () => { store.set("hr_alerts_dismissed", true); renderInstallHint(); };
+  if ($("alertsOn")) $("alertsOn").onclick = async () => { await turnOnPush(); renderInstallHint(); };
 }
 // ---------- Face ID (passkeys) ----------
 const pkSupported = () => !!window.PublicKeyCredential && !!(db.auth.signInWithPasskey);
