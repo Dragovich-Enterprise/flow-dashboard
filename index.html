@@ -3980,8 +3980,10 @@ function incomeStreams() {
     if (gaps.filter(x => Math.abs(x - g) <= g * .35).length < gaps.length * .7) continue; // irregular, not a paycheck
     const last = ds[ds.length - 1]; if (dnum(today) - dnum(last) > g * 2.5) continue; // stopped
     const amt = median(arr.slice(0, 4).map(t => -t.amount)), key = mk(arr[0]);
-    // twice a month (e.g. the 15th and the last day) vs. every two weeks: no month ever gets a third payment
-    const perMonth = sumBy(ds, d => d.slice(0, 7), () => 1), semi = g >= 12 && g <= 18 && ds.length >= 4 && Math.max(...Object.values(perMonth)) <= 2;
+    // twice a month (e.g. the 15th and the last day) vs. every two weeks: no month ever gets a third payment, and the
+    // deposits don't sit on a steady 14-day beat (a short history of every-2-weeks pay can miss its 3-paycheck month)
+    const beat = ds.every(d => { const r = (dnum(last) - dnum(d)) % 14; return r <= 1 || r >= 13; });
+    const perMonth = sumBy(ds, d => d.slice(0, 7), () => 1), semi = g >= 12 && g <= 18 && ds.length >= 4 && Math.max(...Object.values(perMonth)) <= 2 && !beat;
     const guess = guessSched(ds, g, semi), own = okSched(saved[key]) ? saved[key] : null, sched = own || guess, F = payFreq(sched.f);
     // a payday within a few days of the latest deposit is that deposit (paychecks can land a little early or late)
     const tol = sched.f === "weekly" ? 2 : 4, after = dstr(Math.max(dnum(today), dnum(last) + tol + 1));
