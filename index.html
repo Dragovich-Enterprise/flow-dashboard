@@ -115,7 +115,7 @@ html.calm .mini-bars i{animation:none}
 .goalcard{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--card2)}
 .gplan{display:flex;gap:6px}.gplan select{flex:1;min-width:0}.gplan input{width:88px;flex:none}
 .goalhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
-.gsum{margin-top:10px;font-size:13px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.gsum{margin-top:10px;font-size:13px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.gsum .gpace{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex-wrap:nowrap;background:#fff}
 .seg button{border:0;border-radius:0;padding:6px 11px;font-size:13px;color:var(--mute);background:transparent;white-space:nowrap}
 .seg button.on{background:var(--mint);color:var(--brand2);font-weight:600}
@@ -209,6 +209,10 @@ html,body,*{touch-action:manipulation}
 .day .amt{font-size:11px;font-weight:600;color:var(--text)}.day .pay{font-size:10px;font-weight:600;color:var(--accent-d)}
 .layer{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px 20px;overflow:auto;background:rgba(28,25,23,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:fade .2s ease}
 #sheet{z-index:90}
+#ask{z-index:100;align-items:center}#ask .box{max-width:400px;padding:20px}
+#askMsg{margin:0 0 18px;font-size:15px;line-height:1.5;white-space:pre-line}
+.askbtns{display:flex;justify-content:flex-end;gap:8px}.askbtns button{min-width:96px}
+#askYes.bad{background:var(--bad);border-color:var(--bad);color:#fff}
 .layer .box{background:var(--card);border:1px solid var(--line);border-radius:18px;width:100%;max-width:760px;padding:18px;animation:pop .28s var(--ease);box-shadow:0 30px 80px rgba(28,25,23,.22)}
 #sheet .box{max-width:520px}
 .layer.closing{animation:fadeOut .2s ease both}.layer.closing .box{animation:popOut .2s ease both}
@@ -583,6 +587,7 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
   input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
   .sheetbtns .primary{flex:1;padding:14px;font-size:16px}
   .layer{align-items:flex-end;padding:0}
+  #ask{align-items:flex-end}.askbtns{flex-direction:column-reverse}.askbtns button{width:100%;padding:13px;font-size:16px}
   .layer .box,#sheet .box{max-width:none;border-radius:20px 20px 0 0;max-height:90vh;overflow:auto;padding:16px 16px calc(20px + var(--safe-b));animation:up .32s var(--ease)}
   .layer.closing .box{animation:down .22s ease both}
   .grab{display:block}
@@ -1149,6 +1154,10 @@ html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goa
   <div class="mhead"><div><div class="mt" id="sTitle"></div><div class="mute" id="sSub"></div></div><button class="xbtn" data-close="sheet" title="Close">&times;</button></div>
   <div id="sBody"></div>
 </div></div>
+<div id="ask" class="layer hidden" role="alertdialog" aria-modal="true" aria-labelledby="askMsg"><div class="box">
+  <p id="askMsg"></p>
+  <div class="askbtns"><button id="askNo">Cancel</button><button id="askYes" class="primary">OK</button></div>
+</div></div>
 <div id="msg"></div>
 
 <!-- Pinned copies kept in this repo (supabase-js 2.119.0, Chart.js 4.6.1). To update, replace the file and change the name. -->
@@ -1281,6 +1290,22 @@ function closeLayer(id) {
 }
 const openModal = (t, s, h) => openLayer("modal", t, s, h);
 const closeModal = () => closeLayer("modal");
+/** The app's own yes/no box, in place of the browser's confirm box. Resolves true only on the yes button. */
+let askDone = null;
+function ask(msg, { yes = "OK", no = "Cancel", danger = false } = {}) {
+  if (askDone) askDone(false);
+  const L = $("ask"); $("askMsg").textContent = msg; $("askYes").textContent = yes; $("askNo").textContent = no;
+  $("askYes").classList.toggle("bad", !!danger);
+  L.classList.remove("hidden", "closing"); document.body.style.overflow = "hidden";
+  setTimeout(() => (danger ? $("askNo") : $("askYes")).focus({ preventScroll: true }), 30);
+  return new Promise(res => { askDone = v => { askDone = null; const fin = () => { L.classList.add("hidden"); L.classList.remove("closing");
+      if ($("modal").classList.contains("hidden") && $("sheet").classList.contains("hidden")) document.body.style.overflow = ""; };
+    if (RM) fin(); else { L.classList.add("closing"); setTimeout(fin, 180); } res(v); }; });
+}
+$("askYes").onclick = () => askDone && askDone(true);
+$("askNo").onclick = () => askDone && askDone(false);
+$("ask").addEventListener("click", e => { if (e.target === $("ask") && askDone) askDone(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && askDone) { e.stopImmediatePropagation(); askDone(false); } }, true);
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => closeLayer(b.dataset.close));
 ["modal", "sheet"].forEach(id => $(id).addEventListener("click", e => { if (e.target === $(id)) closeLayer(id); }));
 document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("sheet").classList.contains("hidden")) closeLayer("sheet"); else closeModal(); } });
@@ -1300,12 +1325,15 @@ const norm = s => (s || "").toLowerCase()
 const rawKey = t => (t.merchant_name || t.name || "").trim().toLowerCase();
 const mk = t => norm(t.merchant_name || t.name) || rawKey(t);
 const rule = t => S.mrules[mk(t)] || S.mrules[rawKey(t)];
+const GAS_CHAINS = /\b(7[- ]?eleven|sheetz|casey'?s|wawa|royal farms|speedway|circle k|quik ?trip|racetrac|cumberland farms|kwik|exxon|mobil|shell|sunoco|bp|chevron|valero|marathon|citgo|getty|go-?mart|love'?s travel|pilot|flying j|buc-?ee'?s|murphy (usa|express)|thorntons|kum ?& ?go|maverik|quick ?chek|a-?plus)\b/i;
 /** Headroom's own rules on top of the bank's category. */
 function autoCat(t) {
   const d = t.category_detailed || "", n = (t.name || "") + " " + (t.merchant_name || "");
   if (t.amount < 0 && /payroll|direct dep|dir dep|salary/i.test(n)) return "INCOME";
   if (d.includes("FOOD_AND_DRINK_GROCERIES")) return "GROCERIES";
   if (d.includes("CAR_PAYMENT") || d === "GENERAL_SERVICES_AUTOMOTIVE") return "TRANSPORTATION";
+  // gas-station chains the bank files as convenience stores: $15 or more is a fill-up, smaller is a snack and stays put
+  if (d === "GENERAL_MERCHANDISE_CONVENIENCE_STORES" && t.amount >= 15 && GAS_CHAINS.test(n)) return "TRANSPORTATION";
   return t.category || "OTHER";
 }
 const learned = t => S.learn[mk(t)];
@@ -1818,7 +1846,7 @@ function editTx(id) {
   if ($("eOk")) $("eOk").onclick = async () => { await markReviewed([t.transaction_id]); closeLayer("sheet"); renderAll(); toast("Marked as fine"); };
   $("eAllM").onclick = () => { closeLayer("sheet"); const key = mk(t); drillTx(t.merchant_name || t.name, "Every transaction from this merchant", () => S.tx.filter(x => mk(x) === key)); };
   if ($("eDel")) $("eDel").onclick = async () => {
-    if (!confirm("Delete this transaction? This can't be undone.")) return;
+    if (!await ask("Delete this transaction? This can't be undone.", { yes: "Delete", danger: true })) return;
     const { error } = await db.from("transactions").delete().eq("transaction_id", t.transaction_id);
     if (error) return toast(error.message, true);
     S.tx = S.tx.filter(x => x !== t); closeLayer("sheet"); renderAll(); toast("Deleted");
@@ -2221,7 +2249,7 @@ function chatContext() {
     `Regular income: ${inc.map(x => `${x.name} about ${rawMoney(x.amount)} a paycheck, ${schedText(x.sched).toLowerCase()}${x.own ? " (set by the person)" : ""}, next ${x.next} (weekend paydays count on the Friday before)`).join("; ") || "not detected"}.`,
     `History starts: ${Object.entries(firstByBank).map(([b, d]) => `${b} ${d}`).join(", ")}. Months before a bank's start date are missing that bank's activity.`,
     (() => { const F = cashForecast(), P = monthPace(); if (!F) return "";
-      return `Everyday spending (everything except recurring bills): usual about ${rawMoney(F.usual)} a day; ${F.target != null ? `the person's target is ${rawMoney(F.target)} a day${P ? `, and so far this month it's ${rawMoney(P.perDay)} a day` : ""}` : "no daily target set (they can set one in the Cash forecast)"}. Checking could go as low as ${rawMoney(F.low.v)} around ${F.low.d}; the most they can spend per day and stay above ${rawMoney(F.lim)} for 30 days is ${F.safe >= 1 ? rawMoney(F.safe) : "nothing (bills alone take it under)"}.`; })(),
+      return `Everyday spending (everything except recurring bills): usual about ${rawMoney(F.usual)} a day; ${F.target != null ? `the person's target is ${rawMoney(F.target)} a day${P ? `, and so far this month it's ${rawMoney(P.perDay)} a day` : ""}` : "they can try other daily amounts in the Cash forecast, which doesn't save one"}. Checking could go as low as ${rawMoney(F.low.v)} around ${F.low.d}; the most they can spend per day and stay above ${rawMoney(F.lim)} for 30 days is ${F.safe >= 1 ? rawMoney(F.safe) : "nothing (bills alone take it under)"}.`; })(),
     proposalStatus(),
   ].filter(Boolean).join("\n");
 }
@@ -4154,7 +4182,7 @@ async function saveSplit(p, sign, parts, oldKids) {
   closeModal(); renderAll(); toast(`Split into ${rows.length} parts`);
 }
 async function undoSplit(p, kids) {
-  if (!confirm("Put this back as one transaction?")) return;
+  if (!await ask("Put this back as one transaction?", { yes: "Put it back" })) return;
   const { error } = await db.from("transactions").delete().in("transaction_id", kids.map(k => k.transaction_id)); if (error) return toast(error.message, true);
   const { error: e2 } = await db.from("transactions").update({ excluded: false }).eq("transaction_id", p.transaction_id); if (e2) return toast(e2.message, true);
   p.excluded = false; const gone = new Set(kids.map(k => k.transaction_id)); S.tx = S.tx.filter(t => !gone.has(t.transaction_id));
@@ -4164,7 +4192,8 @@ async function undoSplit(p, kids) {
 // ---------- cash forecast: where checking is headed over the next 30 days ----------
 /** Today's checking balance, plus expected paychecks, minus bills, minus your usual everyday spending (spread evenly). */
 /** The person's saved everyday-spending target ($/day), or null when they use their usual. */
-const dailyTarget = () => { const v = S.settings.daily_target; return v == null || v === "" || !isFinite(Number(v)) ? null : Math.max(0, Number(v)); };
+/*  Retired Dec 2026: Home's Budget per-day tile does this job, so a saved target is no longer read or offered. */
+const dailyTarget = () => null;
 /** Checking over the next `days`: paychecks in, recurring bills out on their dates, and everyday spending
  *  (everything that isn't a recurring bill) out each day. Everyday spending is the saved target if there is one,
  *  otherwise the usual from recent full months; `dailyOverride` tries another amount without saving it. */
@@ -4243,24 +4272,16 @@ function openForecast() {
     <div class="fsrow"><span class="fslbl">Everyday spending</span>
       <div class="fsval"><button class="mini ghost" id="fsMinus" aria-label="$5 less">−</button><label class="fsin"><span>$</span><input id="fsVal" type="number" inputmode="numeric" min="0" max="99999" step="1" aria-label="Everyday spending per day"></label><span class="mute">/day</span><button class="mini ghost" id="fsPlus" aria-label="$5 more">+</button></div></div>
     <input type="range" class="fsrange" id="fsRange" min="0" max="${max}" step="1" aria-label="Everyday spending per day">
-    <div class="fschips"><button class="chip" data-v="${Math.round(F.usual)}">Usual ${money(F.usual)}</button>${F.safe >= 1 ? `<button class="chip" data-v="${F.safe}">Safe limit ${money(F.safe)}</button>` : ""}<span id="fsTChip"></span></div>
+    <div class="fschips"><button class="chip" data-v="${Math.round(F.usual)}">Usual ${money(F.usual)}</button>${F.safe >= 1 ? `<button class="chip" data-v="${F.safe}">Safe limit ${money(F.safe)}</button>` : ""}</div>
     <div class="fchead" id="fsHead"></div>
     <div class="fcbox"><canvas id="cFcSim"></canvas></div>
     <p class="fsmsg" id="fsMsg"></p>
-    <div class="btns fsbtns" id="fsBtns"></div>
+    
     <h3 class="inch">How this works</h3>
     <p class="rnote">Starts with what's in ${acct} today (${money(F.start)}), adds expected paychecks, subtracts recurring bills on their dates, and subtracts everyday spending each day: everything that isn't a recurring bill, like groceries, gas and eating out.${F.months ? ` Your usual (${money(F.usual)} a day) comes from your last ${F.months === 1 ? "full month" : F.months + " full months"}.` : ""}</p>
     <p class="rnote mute" style="font-size:13px">Goals in your monthly plan come out on the first payday of each coming month. Card purchases count when they happen, and other transfers to savings aren't included. Treat it as a heads-up, not an exact balance.</p>
     <h3 class="inch">Expected in the next 30 days</h3>${rows.join("") || `<div class="mute">No paychecks or bills found.</div>`}
   `);
-  const btns = () => {
-    const isSaved = saved != null && Math.round(saved) === val;
-    $("fsBtns").innerHTML = `<button class="primary" id="fsSave" ${isSaved ? "disabled" : ""}>${isSaved ? "✓ Your daily target" : `Save ${money(val)}/day as my target`}</button>${saved != null ? `<button id="fsReset">Use my usual</button>` : ""}`;
-    $("fsTChip").innerHTML = saved != null ? `<button class="chip" data-v="${Math.round(saved)}">Target ${money(saved)}</button>` : "";
-    $("fsTChip").querySelectorAll("[data-v]").forEach(b => b.onclick = () => upd(b.dataset.v));
-    if (!isSaved) $("fsSave").onclick = async () => { if (await saveSetting("daily_target", val)) { saved = val; renderAll(); btns(); toast(`Target set: ${money(val)} a day`); } };
-    if ($("fsReset")) $("fsReset").onclick = async () => { if (await saveSetting("daily_target", null)) { saved = null; renderAll(); upd(F.usual); toast("Back to your usual"); } };
-  };
   let raf = 0;
   const upd = (v, from) => {
     val = Math.max(0, Math.min(99999, Math.round(Number(v) || 0)));
@@ -4280,7 +4301,6 @@ function openForecast() {
           { data: Rn.pts.map(() => lim), borderColor: CC().bad, borderDash: [4, 4], borderWidth: 1, pointRadius: 0, fill: false } ] },
         options: { plugins: { legend: { display: false }, tooltip: { filter: i => i.datasetIndex === 0, callbacks: { label: c => " " + money(c.raw) } } },
           scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 5, maxRotation: 0 } }, y: { ticks: { callback: moneyTick, maxTicksLimit: 4 } } }, interaction: { mode: "index", intersect: false } } });
-      btns();
     });
   };
   $("fsVal").oninput = e => upd(e.target.value, "in");
@@ -4619,16 +4639,7 @@ function openPlan() {
       ${planLine("🧾 Spent on everything but bills", money(P.everyday), "", `id="plSpent" style="cursor:pointer"`)}
       ${planLine(`<b>Left from income</b> <span class="mute">· income − spent − bills still due${P.goalsTot ? " − goals" : ""}</span>`, (L.left < 0 ? "−" : "") + money(Math.abs(L.left)), L.left < 0 ? "neg" : "pos")}
       ${(() => { const B = budgetLeft(P); return B ? planLine(`<b>Left in budget</b> <span class="mute">· budgets${B.carry ? " + carried" : ""} − spent − bills still due</span>`, (B.left < 0 ? "−" : "") + money(Math.abs(B.left)), B.left < 0 ? "neg" : "pos") : ""; })()}`
-      : L ? `<h3 class="inch">So far this month</h3>${planLine(`🎯 Monthly budget${carryTotal(P.m) ? ` <span class="mute">· incl. ${money(carryTotal(P.m))} carried</span>` : ""}`, money(L.budget))}${planLine("🧾 Spent so far", neg(L.spent), "", `id="plSpent" style="cursor:pointer"`)}${L.billsDue ? planLine("📅 Bills still due", neg(L.billsDue)) : ""}${planLine("<b>Left in budget</b>", (L.left < 0 ? "−" : "") + money(Math.abs(L.left)), L.left < 0 ? "neg" : "pos")}` : ""}
-    ${(() => { const T = monthPace(); if (!T) return `<p class="rnote" style="margin-top:14px"><a class="link" id="lTarget">Set a daily spending target</a></p>`;
-      return `<h3 class="inch">Daily target</h3>
-      ${planLine(`Everyday spending so far <span class="mute">· ${money(T.everyday)} over ${T.dayN} day${T.dayN === 1 ? "" : "s"}, bills not counted</span>`, `${money(T.perDay)}/day`, T.over ? "warnc" : "pos")}
-      ${planLine("Your target", `${money(T.target)}/day`)}
-      <p class="rnote">${T.daysLeft <= 0 ? (T.over ? `This month ended over your target by ${money(-T.room)}.` : `You finished the month on target.`)
-        : T.room <= 0 ? `This month's everyday target is used up (${money(-T.room)} over). Spending less than ${money(T.target)} a day from here gets you back toward it next month.`
-        : `To finish the month on target: <b>${money(T.restPerDay)} a day</b> for ${T.daysLeft === 1 ? "today" : `the last ${T.daysLeft} days, today included`}.`}
-        <a class="link" id="lTarget">Change target</a></p>`; })()}`);
-  if ($("lTarget")) $("lTarget").onclick = () => { closeModal(); setTimeout(openForecast, 220); };
+      : L ? `<h3 class="inch">So far this month</h3>${planLine(`🎯 Monthly budget${carryTotal(P.m) ? ` <span class="mute">· incl. ${money(carryTotal(P.m))} carried</span>` : ""}`, money(L.budget))}${planLine("🧾 Spent so far", neg(L.spent), "", `id="plSpent" style="cursor:pointer"`)}${L.billsDue ? planLine("📅 Bills still due", neg(L.billsDue)) : ""}${planLine("<b>Left in budget</b>", (L.left < 0 ? "−" : "") + money(Math.abs(L.left)), L.left < 0 ? "neg" : "pos")}` : ""}`);
   $("plInc").onclick = () => { $("plIncEd").hidden = !$("plIncEd").hidden; if (!$("plIncEd").hidden) $("plIncIn").focus(); };
   $("plIncSave").onclick = async () => { const v = Math.round(Number($("plIncIn").value)); if (!(v > 0)) return toast("Type your monthly income", true);
     if (await saveSetting("plan_income", v)) { renderAll(); openPlan(); toast(`Planning with ${money(v)} a month`); } };
@@ -5268,7 +5279,7 @@ function openTag(id) {
   $("tgArch").onclick = async () => { const { error } = await db.from("tags").update({ archived: !g.archived, updated_at: new Date().toISOString() }).eq("id", g.id);
     if (error) return tagErr(error); g.archived = !g.archived; renderAll(); openTag(g.id); toast(g.archived ? "Marked finished" : "Back in your tags"); };
   $("tgDel").onclick = async () => {
-    if (!confirm(`Delete #${g.name}? Its ${st.list.length} charge${st.list.length === 1 ? "" : "s"} stay, just without the tag.`)) return;
+    if (!await ask(`Delete #${g.name}? Its ${st.list.length} charge${st.list.length === 1 ? "" : "s"} stay, just without the tag.`, { yes: "Delete tag", danger: true })) return;
     const { error } = await db.rpc("delete_tag", { p_tag: g.id }); if (error) return tagErr(error);
     S.tags = S.tags.filter(x => x.id !== g.id); S.tx.forEach(t => { if (hasTag(t, g.id)) { const r = t.tags.filter(x => x !== g.id); t.tags = r.length ? r : null; } });
     S.filterSig = null; closeModal(); renderAll(); toast("Tag deleted");
@@ -5406,7 +5417,7 @@ function editManual(x) {
     closeLayer("sheet"); renderAll(); toast(isNew ? `${name} added` : "Saved");
   };
   if ($("mkDel")) $("mkDel").onclick = async () => {
-    if (!confirm(`Delete ${v.name}? It comes out of net worth, past values included.`)) return;
+    if (!await ask(`Delete ${v.name}? It comes out of net worth, past values included.`, { yes: "Delete", danger: true })) return;
     const { error } = await db.from("manual_accounts").delete().eq("id", x.id); if (error) return toast(error.message, true);
     S.manual = manualAll().filter(y => y.id !== x.id); S.manualVals = (S.manualVals || []).filter(p => p.account_id !== x.id);
     closeLayer("sheet"); renderAll(); toast("Deleted");
@@ -5700,6 +5711,9 @@ function renderGoals() {
     const mode = goalMode(g), sp = goalAuto(g);
     if (mode === "auto" && left > 0) pace = sp ? `${money(sp.amt)}/month in your plan, ${spreadNote(sp)}.` : "In your plan, spread evenly once it has a date.";
     if (mode === "fixed" && left > 0) pace = `${money(goalMonthly(g))}/month set aside in your plan` + (sp && sp.amt ? (goalMonthly(g) + .5 >= sp.amt ? " · on track for " + shortDate(g.target_date) : ` · ${money(sp.amt)}/month reaches it by ${shortDate(g.target_date)}`) : "") + ".";
+    // not in the plan yet, with an amount and a date: one tap puts it in, spread evenly to the date
+    const canAdd = !mode && left > 0 && sp && sp.amt > 0 && !sp.bad && !sp.late;
+    if (canAdd) pace = "Not in your monthly plan yet.";
     if (g.target_date && !goalDateOk(String(g.target_date).slice(0, 10))) pace = "The date you want it by looks wrong. Pick it again.";
     return `<div class="goalcard ${(S._gEd || new Set()).has(String(g.id)) ? "ed" : ""}" data-id="${g.id}">
       <div class="goalhead"><input class="g-name" value="${esc(g.name)}" style="font-size:16px;font-weight:600;flex:1;min-width:140px" aria-label="Goal name">
@@ -5716,7 +5730,7 @@ function renderGoals() {
             ${S.accts.filter(a => ["depository", "investment"].includes(a.type)).map(a => `<option value="${esc(a.account_id)}" ${g.account_id === a.account_id ? "selected" : ""}>${esc(a.nickname || a.name)} ${a.mask ? "••" + esc(a.mask) : ""}</option>`).join("")}</select></div>
       </div>
       <div class="bar" style="margin-top:14px;height:10px"><i data-w="${pct.toFixed(1)}"></i></div>
-      <div class="gsum"><span>${money(saved)} of ${target ? money(target) : "—"} · <b>${Math.round(pct)}%</b>${target ? ` · ${money(left)} to go` : ""}</span><span class="mute">${esc(pace)}</span></div>
+      <div class="gsum"><span>${money(saved)} of ${target ? money(target) : "—"} · <b>${Math.round(pct)}%</b>${target ? ` · ${money(left)} to go` : ""}</span><span class="mute gpace">${esc(pace)}${canAdd && pace.startsWith("Not in") ? ` <button class="mini g-add" title="Spread evenly to ${esc(shortDate(String(g.target_date).slice(0, 10)))}">Add ${money(sp.amt)}/mo</button>` : ""}</span></div>
     </div>`;
   }).join("");
   growBars($("goals"));
@@ -5752,8 +5766,10 @@ function renderGoals() {
     // a pick made while the field isn't focused (some pickers) still counts once it's a whole date
     dateEl.onchange = () => { if (document.activeElement !== dateEl && goalDateOk(dateEl.value)) save(true); };
     el.querySelector(".g-plan").addEventListener("change", e => { el.querySelector(".g-mon").hidden = e.target.value !== "fixed"; });
+    const add = el.querySelector(".g-add");
+    if (add) add.onclick = async () => { add.disabled = true; if (await setGoalPlan(id, "auto")) { renderAll(); toast("Added to your plan, spread evenly"); } else add.disabled = false; };
     el.querySelector(".g-del").onclick = async () => {
-      if (!confirm("Delete this goal?")) return;
+      if (!await ask("Delete this goal?", { yes: "Delete goal", danger: true })) return;
       const { error } = await db.from("goals").update({ active: false }).eq("id", id);
       if (error) return toast(error.message, true);
       S.goals = S.goals.filter(g => String(g.id) !== id); renderAll(); toast("Goal deleted");
@@ -6100,7 +6116,7 @@ function renderAccount() {
   $("acctDanger").innerHTML = S.isAdmin ? "" : `<div class="optrow"><div><div class="t">Delete my account</div><div class="d">Disconnects your banks and permanently erases everything you've added to Headroom.</div></div><button class="mini danger" id="acctDel">Delete</button></div>`;
   $("acctOut").onclick = signOut;
   if ($("acctDel")) $("acctDel").onclick = async () => {
-    if (!confirm("Delete your Headroom account? Your banks are disconnected and all your data is erased. This can't be undone.")) return;
+    if (!await ask("Delete your Headroom account? Your banks are disconnected and all your data is erased. This can't be undone.", { yes: "Delete my account", danger: true })) return;
     if ((prompt('Type DELETE to confirm') || "").trim() !== "DELETE") return toast("Not deleted");
     try { await fn({ action: "delete_account", confirm: "DELETE" }); forgetLocal(); toast("Account deleted"); setTimeout(() => location.replace(location.pathname), 800); }
     catch (e) { toast(e.message, true); }
@@ -6129,7 +6145,7 @@ function renderSettings() {
   const imp = sumBy(S.tx.filter(t => String(t.transaction_id).startsWith("csv-")), t => t.account_id, () => 1);
   $("impList").innerHTML = Object.entries(imp).map(([id, n]) => `<div class="rowline"><span>${esc(acctName(id))} <span class="mute">${n} imported rows</span></span><button class="mini danger idel" data-id="${esc(id)}">Remove imported</button></div>`).join("");
   $("impList").querySelectorAll(".idel").forEach(b => b.onclick = async () => {
-    if (!confirm("Remove every CSV-imported transaction for this account?")) return;
+    if (!await ask("Remove every CSV-imported transaction for this account?", { yes: "Remove", danger: true })) return;
     const { error } = await db.from("transactions").delete().eq("account_id", b.dataset.id).like("transaction_id", "csv-%");
     if (error) return toast(error.message, true); await load(); toast("Imported rows removed");
   });
@@ -6194,7 +6210,7 @@ function editCategory(c) {
   if ($("ceReset")) $("ceReset").onclick = () => saveLook(null);
   if ($("ceDel")) $("ceDel").onclick = async () => {
     const n = S.tx.filter(t => t.user_category === c).length;
-    if (!confirm(n ? `${n} transactions use “${pretty(c)}”. They'll go back to their bank category. Remove it?` : `Remove “${pretty(c)}”?`)) return;
+    if (!await ask(n ? `${n} transactions use “${pretty(c)}”. They'll go back to their bank category. Remove it?` : `Remove “${pretty(c)}”?`, { yes: "Remove", danger: true })) return;
     if (n) { const { error } = await db.from("transactions").update({ user_category: null }).eq("user_category", c); if (error) return toast(error.message, true); S.tx.forEach(t => { if (t.user_category === c) t.user_category = null; }); }
     const all = { ...(S.settings.cat_look || {}) }; delete all[c]; await saveSetting("cat_look", all);
     if (await saveSetting("custom_categories", customCats().filter(x => x !== c))) { S.filterSig = null; closeModal(); renderAll(); toast("Category removed"); }
@@ -6222,15 +6238,15 @@ async function loadItems() {
     $("itemList").querySelectorAll(".rc").forEach(b => b.onclick = () => startReconnect(b.dataset.id));
     $("itemList").querySelectorAll(".rm").forEach(b => b.onclick = async () => {
       const it = items.find(i => i.item_id === b.dataset.id);
-      if (!confirm(`Disconnect ${b.dataset.n}? It stops updating. Its accounts and past transactions stay in Headroom, with your categories and notes, and stop counting toward balances.`
+      if (!await ask(`Disconnect ${b.dataset.n}? It stops updating. Its accounts and past transactions stay in Headroom, with your categories and notes, and stop counting toward balances.`
         + (it && it.needs_reconnect ? `\n\nIf it just needs a fresh sign-in, use Reconnect instead.` : "")
-        + `\n\nIf you plan to link this bank again, use Delete history afterwards, or its transactions will show up twice.`)) return;
+        + `\n\nIf you plan to link this bank again, use Delete history afterwards, or its transactions will show up twice.`, { yes: "Disconnect", danger: true })) return;
       toast("Disconnecting…");
       try { await fn({ action: "remove_item", item_id: b.dataset.id }); await load(); await loadItems(); toast("Disconnected. History kept."); }
       catch (e) { toast(e.message, true); }
     });
     $("itemList").querySelectorAll(".del").forEach(b => b.onclick = async () => {
-      if (!confirm(`Delete ${b.dataset.n}'s history? Its accounts, transactions, categories, notes, splits and balance history are erased from Headroom. Budgets and goals are kept. This can't be undone.`)) return;
+      if (!await ask(`Delete ${b.dataset.n}'s history? Its accounts, transactions, categories, notes, splits and balance history are erased from Headroom. Budgets and goals are kept. This can't be undone.`, { yes: "Delete history", danger: true })) return;
       toast("Deleting…");
       try { await fn({ action: "delete_history", item_id: b.dataset.id, confirm: "DELETE" }); await load(); await loadItems(); toast("History deleted"); }
       catch (e) { toast(e.message, true); }
@@ -6262,7 +6278,7 @@ function openLink(token, receivedRedirectUri, itemId) {
           accounts: (meta.accounts || []).map(a => ({ mask: a.mask, type: a.type })) }); await load(); await loadItems(); toast("Linked"); }
       catch (e) { const d = e.data || {};
         // same bank already linked: nothing was added; offer Reconnect when that's what it needs
-        if (d.duplicate && d.needs_reconnect && confirm(`${e.message}\n\nReconnect ${d.institution} now?`)) { startReconnect(d.item_id); return; }
+        if (d.duplicate && d.needs_reconnect && await ask(`${e.message}\n\nReconnect ${d.institution} now?`, { yes: "Reconnect" })) { startReconnect(d.item_id); return; }
         toast(e.message, true); } },
     onExit: err => { if (itemId) store.set("plaid_link_item", null); if (err) toast(err.display_message || err.error_message || "Link closed", true); } };
   if (receivedRedirectUri) cfg.receivedRedirectUri = receivedRedirectUri;
@@ -6351,7 +6367,7 @@ async function legacySync() {
 }
 $("syncBtn").onclick = doSync; $("syncBtn2").onclick = doSync;
 $("resetBtn").onclick = async () => {
-  if (!confirm("This disconnects all banks and clears pulled transactions. Budgets and goals are kept. Continue?")) return;
+  if (!await ask("This disconnects all banks and clears pulled transactions. Budgets and goals are kept. Continue?", { yes: "Disconnect all", danger: true })) return;
   try { await fn({ action: "reset", confirm: "RESET" }); if (S.user) db.from("ai_packs").delete().eq("user_id", S.user.id).then(() => {}, () => {}); try { localStorage.removeItem("hr_pack_sig"); } catch (e) {} await load(); toast("Cleared. Now link each bank again."); startLink(false); } catch (e) { toast(e.message, true); }
 };
 
@@ -6669,7 +6685,7 @@ async function renderFaceId() {
   $("pkList").innerHTML = list.map(k => `<div class="rowline"><span>🔑 ${esc(k.friendly_name || "Passkey")} <span class="mute">· added ${esc(shortDate(k.created_at.slice(0, 10)))}${k.last_used_at ? `, last used ${esc(shortDate(k.last_used_at.slice(0, 10)))}` : ""}</span></span>
     <button class="mini ghost pkDel" data-id="${esc(k.id)}">Remove</button></div>`).join("");
   $("pkList").querySelectorAll(".pkDel").forEach(b => b.onclick = async () => {
-    if (!confirm("Remove this Face ID sign-in? You can add it again any time.")) return;
+    if (!await ask("Remove this Face ID sign-in? You can add it again any time.", { yes: "Remove" })) return;
     const { error } = await db.auth.passkey.delete({ passkeyId: b.dataset.id }); if (error) return toast(pkErr(error), true);
     renderFaceId(); toast("Removed");
   });
