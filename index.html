@@ -43,6 +43,7 @@ button.primary{background:var(--accent-d);color:#fff;border-color:var(--accent-d
 button.primary:hover{background:var(--brand2)}
 button.danger{border-color:#FECACA;color:var(--bad)}
 button.mini{padding:4px 9px;font-size:13px;border-radius:8px}
+a.btnlink{display:inline-block;flex:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:13px;color:var(--text);text-decoration:none}a.btnlink:hover{border-color:var(--line2)}
 button.ghost{background:transparent;border-color:transparent;color:var(--mute)}button.ghost:hover{color:var(--text);background:var(--soft)}
 input,select,textarea{background:#fff;border:1px solid var(--line2);border-radius:9px;padding:8px 10px;max-width:100%;min-width:0;transition:border-color .2s,box-shadow .2s}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(13,148,136,.18)}
@@ -1101,7 +1102,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   <input id="email" type="email" placeholder="Email" autocomplete="username">
   <input id="password" type="password" placeholder="Password" autocomplete="current-password">
   <button class="primary" id="loginBtn">Sign in</button>
-  <div style="margin-top:12px"><a class="link mute" id="forgot">Forgot password?</a></div>
+  <div style="margin-top:12px"><a class="link mute" id="forgot">Forgot password?</a> · <a class="link mute" href="privacy.html">Privacy</a></div>
   <div id="err"></div>
 </div>
 <div id="signup" class="hidden">
@@ -1398,6 +1399,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
       <div class="optrow"><div><div class="t">Face ID sign-in</div><div class="d" id="pkStatus">Checking…</div></div><button class="mini primary" id="pkAdd">Set up on this device</button></div>
       <div id="pkList"></div>
       <div class="optrow"><div><div class="t">Ask for Face ID when opening the app</div><div class="d">Locks Headroom on this device after 5 minutes away. Needs Face ID sign-in set up.</div></div><label class="sw"><input type="checkbox" id="lockOpt"><span></span></label></div>
+      <div class="optrow"><div><div class="t">Privacy policy</div><div class="d">What Headroom keeps about you, who helps run it, and how to delete it.</div></div><a class="mini btnlink" href="privacy.html">Read</a></div>
     </div>
     <div class="card dz"><h2>Start over</h2>
       <div class="optrow" style="border-top:0"><div><div class="t">Reset &amp; re-link all banks</div><div class="d">Disconnects your banks and clears synced and imported transactions. Budgets and goals stay.</div></div><button id="resetBtn" class="mini danger">Reset</button></div>
@@ -6581,7 +6583,7 @@ function renderAccount() {
   if ($("acctDel")) $("acctDel").onclick = async () => {
     if (!await ask("Delete your Headroom account? Your banks are disconnected and all your data is erased. This can't be undone.", { yes: "Delete my account", danger: true })) return;
     if ((prompt('Type DELETE to confirm') || "").trim() !== "DELETE") return toast("Not deleted");
-    try { await fn({ action: "delete_account", confirm: "DELETE" }); forgetLocal(); toast("Account deleted"); setTimeout(() => location.replace(location.pathname), 800); }
+    try { await fn({ action: "delete_account", confirm: "DELETE" }); forgetLocal(); await cacheClear(); toast("Account deleted"); setTimeout(() => location.replace(location.pathname), 800); }
     catch (e) { toast(e.message, true); }
   };
 }

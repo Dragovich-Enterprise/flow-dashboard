@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F7F8FA">
+<script>(function () { try { var t = JSON.parse(localStorage.getItem("hr_theme")) || "auto";
+  var d = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  if (d) { document.documentElement.classList.add("dark"); document.querySelector('meta[name="theme-color"]').content = "#0E1513"; } } catch (e) {} })();</script>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<title>Privacy policy · Headroom</title>
+<style>
+:root{--bg:#F7F8FA;--card:#FFFFFF;--line:#E7E5E4;--text:#1C1917;--mute:#78716C;--accent:#0D9488;--accent-d:#0F766E}
+html.dark{color-scheme:dark;--bg:#0E1513;--card:#161E1C;--line:#27312E;--text:#E8EEEC;--mute:#98A4A0;--accent:#2DD4BF;--accent-d:#2DD4BF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:720px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) 18px calc(48px + env(safe-area-inset-bottom,0px))}
+.back{display:inline-block;margin-bottom:18px;color:var(--accent-d);text-decoration:none;font-weight:500;font-size:15px}
+.logo{font-size:21px;font-weight:700;letter-spacing:-.02em}.logo span{color:var(--accent)}
+h1{font-size:28px;line-height:1.2;letter-spacing:-.02em;margin:6px 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 22px 18px;margin-top:18px}
+h2{font-size:13px;margin:22px 0 6px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.07em}
+p{margin:8px 0}ul{margin:8px 0;padding-left:20px}li{margin:6px 0}
+a{color:var(--accent-d);word-break:break-word}
+mark.blank{background:#FEF3C7;color:#92400E;border-radius:4px;padding:0 3px}
+html.dark mark.blank{background:#422006;color:#FCD34D}
+</style>
+</head>
+<body>
+<div class="wrap">
+<a class="back" href="./">&#8249; Back to Headroom</a>
+<div class="logo"><span>Head</span>room</div>
+<h1>Privacy policy</h1>
+<div class="card">
+<p><b>Effective date:</b> <mark class="blank">[BLANK: the day this goes live]</mark></p>
+<p>Headroom is a personal budgeting app run by Isaac Dragovich as an individual, not a company. It's invite-only: I share it with family and a few friends. This page explains what Headroom keeps about you, why, who helps run it, and how to delete it. Questions go to <mark class="blank">[BLANK: contact email]</mark>.</p>
+<h2>What Headroom collects</h2>
+<ul>
+<li><b>Your sign-in.</b> Your email address and password. Supabase, which runs sign-in, stores the password only in scrambled (hashed) form. If you turn on Face ID sign-in, Face ID stays on your phone; Headroom only stores the passkey your phone creates.</li>
+<li><b>Bank, card and investment data from Plaid</b>, for the accounts you choose to link: account names, type, last four digits and balances; up to two years of transactions (date, description, merchant, amount, category, pending or posted); investment holdings and investment activity. Headroom never sees your bank username or password. You type those into Plaid's own window.</li>
+<li><b>What you add yourself.</b> Budgets, goals, categories and rules, notes and tags, manual accounts and values, paycheck schedules, settings, and transactions you import from statement PDFs or CSV files. The file is read on your phone and only the transactions are saved.</li>
+<li><b>Assistant chats.</b> Questions you ask Headroom's assistant and its answers, saved so you can come back to them, and the weekly reviews it writes for you. Files you attach to a question are sent with that question and aren't kept after the answer is written; only their names stay with the chat.</li>
+<li><b>Alerts.</b> If you turn on notifications: your device's push address and browser type, and a log of which alerts were sent so you don't get the same one twice.</li>
+<li><b>Usage counts.</b> How many assistant questions you asked and what they cost, so nobody runs up a bill.</li>
+</ul>
+<p>Headroom has no ads, analytics or tracking tools.</p>
+<h2>How it's used</h2>
+<p>Only to run Headroom for you: show your balances, spending, budget, upcoming bills, cash forecast, goals and net worth; send the alerts you turned on; and answer your questions in the assistant. Headroom only reads your data. It can't move money or make payments.</p>
+<h2>Who else handles it</h2>
+<p>Headroom never sells your data or shares it for advertising. These services help run the app, each only for its own part:</p>
+<ul>
+<li><b>Plaid</b> connects to your bank and passes your account data to Headroom. Plaid's End User Privacy Policy covers its part: <a href="https://plaid.com/legal/#end-user-privacy-policy" rel="noopener">https://plaid.com/legal/#end-user-privacy-policy</a></li>
+<li><b>Supabase</b> stores Headroom's database, runs sign-in and runs Headroom's server code. Your data is encrypted while stored and while it travels.</li>
+<li><b>GitHub Pages</b> delivers the app's files to your browser. It never receives your financial data.</li>
+<li><b>Anthropic</b>, the maker of Claude, receives your own figures and your question when you use the assistant, so it can write the answer.</li>
+<li><b>Yahoo Finance</b> supplies daily stock prices. Headroom sends it ticker symbols only, never anything about you.</li>
+<li><b>Your phone's notification service</b> (Apple, Google or Mozilla) delivers the alerts you turned on.</li>
+</ul>
+<h2>The copy on your phone</h2>
+<p>To open instantly, Headroom keeps a copy of your latest figures in your browser's storage on each device you use. Your phone's own lock and encryption protect it. Signing out of Headroom, or deleting your account, erases it from that device.</p>
+<h2>How long it's kept</h2>
+<p>Your data stays in Headroom while your account is open, so your history and trends keep working. <mark class="blank">[BLANK, optional: a set limit, for example "Transactions older than 7 years are deleted automatically." Leave this out if you don't want one.]</mark></p>
+<p>When you delete something, it's removed from the live database right away. Copies in backups are erased within <mark class="blank">[BLANK: number of days, which depends on your Supabase plan's backups]</mark>.</p>
+<h2>Your choices</h2>
+<ul>
+<li><b>Disconnect a bank</b> (Settings, Banks): Headroom stops getting data from it and ends the connection at Plaid. Its past transactions stay so your history stays right.</li>
+<li><b>Delete a bank's history:</b> removes that bank and everything recorded for it.</li>
+<li><b>Reset:</b> disconnects all your banks and clears synced and imported transactions. Budgets and goals stay.</li>
+<li><b>Delete my account</b> (Settings, Account): disconnects every bank at Plaid and permanently erases your account and everything in it. All that remains is a short log line that a bank was once linked (the bank's name and a connection number), with nothing that points to you.</li>
+<li><b>Ask me:</b> email <mark class="blank">[BLANK: contact email]</mark> to see what Headroom has about you, correct it, or have it deleted. I'll answer within <mark class="blank">[BLANK: number of days, for example 30]</mark>.</li>
+</ul>
+<h2>Who can see your data</h2>
+<p>Each person sees only their own data, and the database itself enforces that. The keys Plaid issues for your banks stay on Headroom's server and never reach the app on your phone. As the person who runs Headroom, I can see each person's assistant usage and which banks they've connected, to manage costs and fix connection problems. I can also reach the database to keep Headroom running. <mark class="blank">[BLANK: confirm or change: "I only look at someone's financial data when they ask me to fix something."]</mark></p>
+<h2>Changes</h2>
+<p>If this policy changes, the date at the top changes too<mark class="blank">[BLANK, optional: ", and I'll let you know in the app"]</mark>.</p>
+<p><mark class="blank">[BLANK, optional: "I review this policy at least once a year." Plaid's form asks whether your deletion and retention policy is reviewed regularly; keep this line only if you'll do it.]</mark></p>
+</div>
+</div>
+</body>
+</html>
