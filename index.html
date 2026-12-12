@@ -810,6 +810,58 @@ html.dark .dots button{background:#3A4642}html.dark .dots button.on{background:v
 html.dark .trchips button.on,html.dark #p-budget.editing #budEdit,html.dark .goalcard.ed .g-tog{background:#0F766E;border-color:#0F766E}
 /* hide amounts */
 .mask{letter-spacing:.06em;opacity:.8}
+/* ---------- polish pass (Dec 12): quieter surfaces, hairline borders, one type scale, calmer motion. Looks only: no figures, wording or order change ---------- */
+:root{--text:#121A19;--mute:#66716F;--soft:#F1F3F3;--card2:#F8F9F9;--line:rgba(18,30,28,.085);--line2:rgba(18,30,28,.16);
+  --fill:rgba(18,30,28,.055);--fill2:rgba(18,30,28,.09);--r:16px;--spring:cubic-bezier(.32,.72,0,1);
+  --shadow:0 1px 1px rgba(16,24,22,.03),0 2px 6px -1px rgba(16,24,22,.05),0 12px 24px -14px rgba(16,24,22,.10)}
+html.dark{--line:rgba(255,255,255,.075);--line2:rgba(255,255,255,.14);--soft:rgba(255,255,255,.045);--fill:rgba(255,255,255,.07);--fill2:rgba(255,255,255,.11);
+  --shadow:inset 0 1px 0 rgba(255,255,255,.035)}
+/* header: no colored slab, the page title reads like an iPhone large title */
+.top{background:transparent;color:var(--text);box-shadow:none;border-radius:0;padding:4px 2px 12px}
+.top .logo span{color:var(--accent)}.top .mute{color:var(--mute);opacity:1}
+.top button{background:var(--fill);border-color:transparent;color:var(--text)}
+.top button:hover{background:var(--fill2);border-color:transparent}
+.logo{letter-spacing:-.03em}
+/* buttons: filled, not outlined; a quick spring when pressed */
+button{background:var(--fill);border-color:transparent;border-radius:11px;transition:transform .18s var(--spring),border-color .2s,background-color .2s,opacity .2s}
+button:hover{background:var(--fill2);border-color:transparent}button:active{transform:scale(.97)}
+button.primary{box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.seg{background:var(--fill);border-color:transparent;padding:2px;border-radius:10px}
+.seg button{border-radius:8px;transition:background-color .2s,color .2s,box-shadow .2s}
+.seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08),0 2px 8px -2px rgba(0,0,0,.08)}
+html.dark .seg{background:var(--fill)}html.dark .seg button.on{background:#2B3633;color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.4)}
+/* type: tighter display figures, calmer section labels */
+h2{letter-spacing:.06em}
+.big,.hero .v,.trhero .v,.savbig,.ivv,.incsum .big,.amtbig input,.leftcard .lt b,.swipe #nwHead .v{letter-spacing:-.03em}
+/* insight cards: no colored side stripe, the tinted icon carries the meaning */
+.isc,.isc.warn,.isc.bad,.isc.ok,.isc.info{border-left:1px solid var(--line)}
+.dtile{border-radius:12px}
+.dots button{background:var(--line2)}
+/* bottom bar: frosted glass, a soft pill behind the open tab */
+#bnav{background:rgba(247,248,250,.78);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line)}
+html.dark #bnav{background:rgba(14,21,19,.8)}
+#bnav button{position:relative;font-weight:500}
+#bnav button svg{position:relative}
+#bnav button::before{content:"";position:absolute;top:4px;left:50%;width:52px;height:26px;margin-left:-26px;border-radius:13px;background:color-mix(in srgb,var(--accent) 16%,transparent);opacity:0;transform:scale(.5);transition:transform .38s var(--spring),opacity .2s}
+#bnav button.on::before{opacity:1;transform:none}#bnav button.on svg{transform:none}
+/* Ask and add buttons: a little depth */
+.askfab,.fab,html.dark .fab{background:linear-gradient(165deg,#14B8A6,#0F766E);box-shadow:0 8px 22px -6px rgba(13,148,136,.55),inset 0 1px 0 rgba(255,255,255,.22)}
+/* sheets rise with the iPhone sheet curve */
+.layer{background:rgba(8,14,13,.42)}
+.layer .box{border-color:var(--line);box-shadow:0 30px 80px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.04)}
+/* pages: cards ease in one after another when you switch tabs */
+.pane.on>*{animation:pvin .42s var(--ease) backwards}
+.pane.on>:nth-child(2){animation-delay:.035s}.pane.on>:nth-child(3){animation-delay:.07s}.pane.on>:nth-child(4){animation-delay:.105s}.pane.on>:nth-child(n+5){animation-delay:.14s}
+@keyframes pvin{from{opacity:0;transform:translateY(10px)}}
+@media (max-width:760px){
+  .top{padding:2px 2px 12px}
+  #pTitle{color:var(--text);font-size:24px;letter-spacing:-.025em}.logo{font-size:22px}
+  .card,.acsum,.gicard{border-radius:18px}
+  #p-budget>.grid,#p-recurring>.grid,#p-accts>.grid,#p-invest>.grid{border-radius:18px;border-color:var(--line)}
+  .swipe>.card{box-shadow:var(--shadow)}
+  .layer .box,#sheet .box{border-radius:24px 24px 0 0;animation:up .46s var(--spring)}
+  .layer.closing .box{animation:down .24s cubic-bezier(.4,0,1,1) both}
+}
 </style>
 </head>
 <body>
