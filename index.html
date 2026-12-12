@@ -1263,14 +1263,29 @@ function growBars(root) {
   requestAnimationFrame(() => requestAnimationFrame(go_)); setTimeout(go_, 400); // fallback if frames are paused
 }
 /** Coming back to the app (other tab, phone unlock, back button): redraw everything so nothing is left blank. */
-let hiddenAt = 0;
+let hiddenAt = 0, wokeAt = Date.now();
+/** A new version of the app that arrived while you were away: open it now if nothing is in progress, or next time you come back. */
+const hadSW = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+function busy() {
+  if (["modal", "sheet", "chat"].some(id => $(id) && !$(id).classList.contains("hidden"))) return true;
+  const fe = document.activeElement; return !!(fe && /^(INPUT|TEXTAREA|SELECT)$/.test(fe.tagName));
+}
+function newVersionReady() {
+  if (!hadSW) return;   // the very first install isn't a new version
+  if (!document.hidden && Date.now() - wokeAt < 15e3 && !busy()) location.reload();
+  else S._newVer = true;   // opens the next time you come back to the app
+}
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("controllerchange", newVersionReady);
+async function checkForUpdate() { try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {} }
 function wake() {
+  wokeAt = Date.now();
+  if (S._newVer && !busy()) { location.reload(); return; }
   if (!S.loaded) return;
   if (store.get("hr_syncrun")) followSync();   // a sync started earlier kept going on the server: catch up on it
   document.querySelectorAll(".kpi .big, #rTotal, #rSoon").forEach(el => { cancelAnimationFrame(el._raf); });
   const stale = hiddenAt && Date.now() - hiddenAt > 10 * 60e3;
   hiddenAt = 0;
-  if (stale) load(); else renderAll(); // renderAll redraws the charts on whichever tab is open
+  if (stale) { checkForUpdate(); load(); } else renderAll(); // renderAll redraws the charts on whichever tab is open
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
@@ -1353,7 +1368,13 @@ function catSource(t) {
 const eff = t => t.user_category || baseCat(t);
 const tname = t => t.user_name || (rule(t) && rule(t).rename) || t.merchant_name || t.name || "Unknown";
 const typeOf = id => (acctOf(id) || {}).type;
-const isCardPay = t => (t.category_detailed || "").includes("CREDIT_CARD_PAYMENT");
+// paying off a credit card from a bank account moves money; the card's own purchases are the spending.
+// Plaid marks these itself; rows imported from a statement file carry only the bank's wording, so read that.
+const CARD_PAY_RE = /\b(capital ?one|cap one|discover|citi|chase|amex|american express|barclays?|synchrony|syncb|bk of amer|bank of america|wells fargo|apple ?card|goldman|navy federal|usaa|us bank|comenity)\b.*\b(e-?payment|epay|e-?pmt|autopay|mobile pmt|online pmt|pmt|payment|pymt|crd|card)\b|\bcrcardpmt\b|\bcredit (card|crd) (pmt|pymt|payment|epay|autopay)\b/i;
+const NOT_CARD_PAY_RE = /\bauto (loan|fin)|carpay|mortgage|\bloan\b|\bln\b|student|p&c|insur|cash ?back|reward|deposit/i;
+const isCardPayName = s => CARD_PAY_RE.test(s || "") && !NOT_CARD_PAY_RE.test(s || "");
+const isCardPay = t => (t.category_detailed || "").includes("CREDIT_CARD_PAYMENT")
+  || (!t.category_detailed && t.amount > 0 && typeOf(t.account_id) === "depository" && isCardPayName(t.name));
 
 /** Pair transfers between your own linked accounts (same amount, opposite sign, within 4 days). */
 function matchInternal() {
@@ -6479,7 +6500,7 @@ function hashStr(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h <
 /** Turn {date, desc, amt (+ = money out), rawCat} rows into transactions for one account and save them.
  *  Only rows older than the account's earliest synced transaction are kept, so imports never double-count Plaid data. */
 /** Category you already use for a store, learned from your synced transactions ("SHELL OIL 574" -> Auto & Transport). */
-const KEY_STRIP = /^(debit card purchase|pos purchase|card purchase|purchase|checkcard|recurring|pos|sq|tst|sp|py)\b[\s*#:-]*/i;
+const KEY_STRIP = /^(withdrawal from|deposit from|debit card purchase|pos purchase|card purchase|purchase|checkcard|recurring|pos|sq|tst|sp|py)\b[\s*#:-]*/i;
 const mkKey = s => { const w = String(s || "").toLowerCase().replace(KEY_STRIP, "").replace(/[^a-z ]+/g, " ").trim().split(/\s+/).filter(x => x.length > 1); return [w.slice(0, 2).join(" "), w[0] || ""]; };
 function learnedCat(desc) {
   if (!S._lc || S._lcN !== S.tx.length) { const m = {};
@@ -6496,7 +6517,7 @@ function buildImport(acct, rows) {
   for (const r of rows) {
     if (!r.date || r.date >= earliest || !r.amt) continue;
     const desc = r.desc.trim(), amt = Math.round(r.amt * 100) / 100, base = `${acct}|${r.date}|${desc}|${amt}`; seen[base] = (seen[base] || 0) + 1;
-    const txt = (r.rawCat || "") + " " + desc, pay = isCredit && amt < 0 && /payment|pymt|pmt|autopay|credit|thank you/i.test(txt);
+    const txt = (r.rawCat || "") + " " + desc, pay = (isCredit && amt < 0 && /payment|pymt|pmt|autopay|credit|thank you/i.test(txt)) || (!isCredit && amt > 0 && isCardPayName(desc));
     let category, detailed = null;
     if (pay) { category = "LOAN_PAYMENTS"; detailed = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"; }
     else if (amt < 0) category = /payroll|salary|direct dep|dir dep|paycheck|interest paid|dividend/i.test(txt) ? "INCOME" : isCredit ? guessCat(txt) : "TRANSFER_IN";
@@ -6657,6 +6678,17 @@ async function fnNotify(body) {
 }
 const b64ToBytes = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...b].map(c => c.charCodeAt(0))); };
 async function currentSub() { if (!pushSupported()) return null; const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
+/** One alert sign-up per phone: when this device's push address changes (iPhone swaps it after updates), drop the
+ *  older addresses saved for the same kind of device, so alerts don't arrive two or three times. Another device of the
+ *  same kind saves its own address again the next time it opens Headroom. */
+const devKind = ua => /iPhone/.test(ua || "") ? "iphone" : /iPad/.test(ua || "") ? "ipad" : /Android/.test(ua || "") ? "android" : /Macintosh/.test(ua || "") ? "mac" : /Windows/.test(ua || "") ? "windows" : "";
+async function dropOldSubs(current) {
+  const kind = devKind(navigator.userAgent); if (!kind) return;
+  try { const { data } = await db.from("push_subscriptions").select("endpoint,user_agent");
+    const old = (data || []).filter(r => r.endpoint !== current && devKind(r.user_agent) === kind).map(r => r.endpoint);
+    if (old.length) await db.from("push_subscriptions").delete().in("endpoint", old);
+  } catch (e) {}
+}
 async function renderPush() {
   const st = $("pushStatus"); if (!st) return;
   const prefs = { big: true, bigAmt: 200, dup: true, budget: true, bills: true, payday: true, weekly: true, monthly: true, lowbal: false, lowAmt: 500, ...(S.settings.notify || {}) };
@@ -6666,7 +6698,7 @@ async function renderPush() {
   // iPhone can quietly swap this device's push address (after an update or a reinstall); re-save it each time the app
   // opens so the server always sends to the address this device is actually listening on
   if (on && S._pushSynced !== sub.endpoint) { S._pushSynced = sub.endpoint; const j = sub.toJSON();
-    db.from("push_subscriptions").upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_agent: navigator.userAgent }, { onConflict: "user_id,endpoint" }).then(() => {}, () => {}); }
+    db.from("push_subscriptions").upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_agent: navigator.userAgent }, { onConflict: "user_id,endpoint" }).then(r => { if (!r.error) dropOldSubs(j.endpoint); }, () => {}); }
   $("pushOn").classList.toggle("hidden", on); $("pushTest").classList.toggle("hidden", !on); $("pushOff").classList.toggle("hidden", !on);
   if (on) st.innerHTML = `<span class="pill ok">On</span> This device will get alerts.`;
   else if (isIOS && !standalone()) { st.innerHTML = `On iPhone, notifications only work from the Home Screen app: in Safari tap <b>Share</b> → <b>Add to Home Screen</b>, open Headroom from your Home Screen, then come back here.`; $("pushOn").classList.add("hidden"); }
@@ -6684,6 +6716,7 @@ async function turnOnPush() {
     const j = sub.toJSON();
     const { error } = await db.from("push_subscriptions").upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_agent: navigator.userAgent }, { onConflict: "user_id,endpoint" });
     if (error) throw error;
+    S._pushSynced = j.endpoint; await dropOldSubs(j.endpoint);
     await renderPush(); toast("Notifications on — sending a test…");
     await fnNotify({ action: "test" });
   } catch (e) { toast("Couldn't turn on notifications: " + (e.message || e), true); }
