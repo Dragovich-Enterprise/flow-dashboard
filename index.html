@@ -1344,7 +1344,19 @@ const norm = s => (s || "").toLowerCase()
   .replace(/\b\d{3,}\b/g, "").replace(/\.com\b/g, "").replace(/[^a-z0-9&' ]+/g, " ").replace(/\s+/g, " ").trim();
 const rawKey = t => (t.merchant_name || t.name || "").trim().toLowerCase();
 const mk = t => norm(t.merchant_name || t.name) || rawKey(t);
-const rule = t => S.mrules[mk(t)] || S.mrules[rawKey(t)];
+const rule = t => S.mrules[mk(t)] || S.mrules[rawKey(t)] || (!t.merchant_name && !t.category_detailed ? stmtRule(t) : undefined);
+// rows imported from a statement file carry the card's raw text ("ABC*DMV IRON GYM HERND HERNDON VA", sometimes cut short
+// as "...DMV IRON GHERNDONVA"), so a category rule whose words sit inside that text counts too. Rules of two or more words only.
+let RK = null, RKsig = "";
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function stmtRule(t) {
+  const ks = Object.keys(S.mrules), sig = ks.join("|");
+  if (sig !== RKsig) { RKsig = sig;
+    RK = ks.filter(k => k.includes(" ")).sort((a, b) => b.length - a.length).map(k => { const w = k.split(" "), head = w.slice(0, -1).join(" ");
+      return { k, re: new RegExp(`(^| )${escRe(k)}( |$)`), cut: head.length >= 6 ? new RegExp(`(^| )${escRe(head)} ${escRe(w[w.length - 1][0])}`) : null }; }); }
+  const n = norm(t.name), ok = x => S.mrules[x.k] && S.mrules[x.k].category, h = RK.find(x => ok(x) && x.re.test(n)) || RK.find(x => ok(x) && x.cut && x.cut.test(n));
+  return h ? S.mrules[h.k] : undefined;
+}
 const GAS_CHAINS = /\b(7[- ]?eleven|sheetz|casey'?s|wawa|royal farms|speedway|circle k|quik ?trip|racetrac|cumberland farms|kwik|exxon|mobil|shell|sunoco|bp|chevron|valero|marathon|citgo|getty|go-?mart|love'?s travel|pilot|flying j|buc-?ee'?s|murphy (usa|express)|thorntons|kum ?& ?go|maverik|quick ?chek|a-?plus)\b/i;
 /** Headroom's own rules on top of the bank's category. */
 function autoCat(t) {
@@ -4474,7 +4486,19 @@ function recapData(m) {
     .sort((a, b) => b.amount - a.amount)[0] || null;
   let nw = null; try { const s2 = nwSeries(false), i0 = s2.labels.findIndex(d => d >= m + "-01"), i1 = s2.labels.map(d => d <= endOfMonth(m)).lastIndexOf(true);
     if (i0 > 0 && i1 >= i0 && s2.labels[i0 - 1] >= s2.start) nw = nwDelta(s2, i0 - 1, i1); } catch (e) {}
-  return { m, st, avgSp, ups, downs, bud, within, biggest, nw, rate: st.inc > 0 ? st.net / st.inc : null };
+  return { m, st, avgSp, ups, downs, bud, within, biggest, nw, fees: feesOf(monthTx(m)), rate: st.inc > 0 ? st.net / st.inc : null };
+}
+/** Card interest and bank fees in a list (a rebate, like an ATM refund, counts against them). */
+function feesOf(list) {
+  const rows = list.filter(t => isSpendish(t) && eff(t) === "BANK_FEES"), isInt = t => /INTEREST/.test(t.category_detailed || "") || /\binterest\b/i.test(t.name || "");
+  const int = rows.filter(isInt).reduce((s, t) => s + t.amount, 0), all = rows.reduce((s, t) => s + t.amount, 0);
+  return { rows, int, fee: all - int, all };
+}
+/** One sentence on interest and fees for the recap and the year in review, or "" when there were none. */
+function feesLine(f, m2) {
+  if (f.all < 1) return "";
+  const amt = v => m2 ? money2(v) : money(v), both = f.int >= .5 && f.fee >= .5;
+  return `<p class="rnote" id="feesGo" style="cursor:pointer">${both ? "Card interest and fees" : f.int >= .5 ? "Card interest" : "Bank fees"} cost you <b>${amt(f.all)}</b>${both ? `, ${amt(f.int)} of it interest` : ""}. <span class="link">See them ›</span></p>`;
 }
 function renderRecap() {
   const el = $("recapCard"), today = todayISO(), m = addMonths(today.slice(0, 7), -1);
@@ -4495,6 +4519,7 @@ function openRecap(m) {
       <div><span class="mute">Kept</span><b class="${r.st.net < 0 ? "neg" : "pos"}">${money(r.st.net)}</b>${r.rate != null ? `<span class="mute">${Math.round(r.rate * 100)}%</span>` : ""}</div></div>
     ${(sv => sv.on && sv.totalRate != null ? `<p class="rnote">With your 401(k), you saved <b>${money(sv.saved)}</b>, ${pctTxt(sv.totalRate)} of all your pay. <a class="link" id="recapSav">See savings</a></p>` : "")(savingsFor(m))}
     ${r.avgSp ? `<p class="rnote">${Math.abs(r.st.sp - r.avgSp) / r.avgSp < .05 ? "Spending was about the same as your usual month." : `Spending was <b>${money(Math.abs(r.st.sp - r.avgSp))} ${r.st.sp > r.avgSp ? "more" : "less"}</b> than your usual ${money(r.avgSp)}.`}${r.nw != null ? ` Net worth ${r.nw >= 0 ? "grew" : "fell"} ${money(Math.abs(r.nw))}.` : ""}</p>` : ""}
+    ${feesLine(r.fees, true)}
     ${r.ups.length ? `<h3 class="inch">Spent more on</h3>${r.ups.map(x => li(x, true)).join("")}` : ""}
     ${r.downs.length ? `<h3 class="inch">Spent less on</h3>${r.downs.map(x => li(x, false)).join("")}` : ""}
     ${r.bud.length ? `<h3 class="inch">Budgets</h3><p class="rnote">${r.within.length === r.bud.length ? `Every budget stayed on track. 🎉` : `${r.within.length} of ${r.bud.length} budgets stayed on track. Over: ${r.bud.filter(b => !r.within.includes(b)).map(b => esc(pretty(b.category))).join(", ")}.`}</p>` : ""}
@@ -4502,6 +4527,7 @@ function openRecap(m) {
   $("mBody").querySelectorAll("[data-c]").forEach(x => x.onclick = () => drillTx(pretty(x.dataset.c), monthLong(m), () => monthTx(m).filter(t => isSpendish(t) && eff(t) === x.dataset.c), "amt"));
   $("mBody").querySelectorAll("[data-tx]").forEach(x => x.onclick = () => editTx(x.dataset.tx));
   if ($("recapSav")) $("recapSav").onclick = () => { S.savM = m; renderSav(); openSav(m); };
+  if ($("feesGo")) $("feesGo").onclick = () => drillTx("Interest & fees", monthLong(m), () => feesOf(monthTx(m)).rows, "date");
   // opening last month's recap counts as seeing its Home card (the year card in January stays until it's opened or dismissed)
   if (m === addMonths(todayISO().slice(0, 7), -1) && $("recapCard").dataset.k !== "year") { store.set("hr_recap_seen", m); $("recapCard").hidden = true; }
 }
@@ -4528,7 +4554,7 @@ function yearData(y) {
   const min = coverage().min, from = min && min > ys + "-01-07" ? min : null;
   const late = S.accts.filter(a => ["depository", "credit"].includes(a.type) && n[a.account_id] >= 10 && first[a.account_id] > ys + "-01-07" && first[a.account_id] <= end && first[a.account_id] !== from)
     .map(a => ({ name: a.nickname || a.name, since: first[a.account_id] })).sort((a, b) => a.since < b.since ? -1 : 1);
-  return { y, partial, end, ms, months, inc, sp, net, rate: inc > 0 ? net / inc : null, on, saved, totalRate: on && all > 0 ? saved / all : null, cats, nw, from, late };
+  return { y, partial, end, ms, months, inc, sp, net, fees: feesOf(list), rate: inc > 0 ? net / inc : null, on, saved, totalRate: on && all > 0 ? saved / all : null, cats, nw, from, late };
 }
 const andList = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 function renderYearCard(el) {
@@ -4561,6 +4587,7 @@ function openYear(y) {
       <div><span class="mute">Kept</span><b class="${r.net < 0 ? "neg" : "pos"}">${money(r.net)}</b>${r.rate != null ? `<span class="mute">${pctTxt(r.rate)}</span>` : ""}</div></div>
     ${r.on && r.totalRate != null ? `<p class="rnote">With your 401(k), you saved <b>${money(r.saved)}</b>, ${pctTxt(r.totalRate)} of all your pay.</p>` : ""}
     ${r.nw ? `<p class="rnote">Net worth ${r.nw.d >= 0 ? "grew" : "fell"} <b>${money(Math.abs(r.nw.d))}</b>${r.nw.from ? ` since ${esc(shortDate(r.nw.from))}` : ""}, to ${money(r.nw.v1)}.</p>` : ""}
+    ${feesLine(r.fees, false)}
     ${r.months.length > 1 ? `<h3 class="inch">Kept each month</h3>${yrBarsHTML(r)}
       <p class="mute yrsm">${[best ? `Most kept: ${monthShort(best.m)}, ${money(best.net)}.` : "", lows.length ? `Spent more than came in: ${andList(lows.map(x => monthShort(x.m)))}.` : ""].filter(Boolean).join(" ")}</p>` : ""}
     ${top.length ? `<h3 class="inch">Where it went</h3><div class="yrcats">${top.map(x => { const col = catColor(x.c);
@@ -4573,6 +4600,7 @@ function openYear(y) {
   $("mBody").querySelectorAll("[data-yc]").forEach(x => x.onclick = () => drillTx(pretty(x.dataset.yc), name,
     () => S.tx.filter(t => t.date.startsWith(ys + "-") && isSpendish(t) && eff(t) === x.dataset.yc), "amt"));
   if ($("yrDec")) $("yrDec").onclick = () => openRecap(ys + "-12");
+  if ($("feesGo")) $("feesGo").onclick = () => drillTx("Interest & fees", name, () => feesOf(S.tx.filter(t => t.date.startsWith(ys + "-"))).rows, "date");
 }
 
 // ---------- bills on their dates (shared by the spend-pace line and the monthly plan) ----------
