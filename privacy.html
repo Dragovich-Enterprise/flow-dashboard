@@ -33,8 +33,8 @@ html.dark mark.blank{background:#422006;color:#FCD34D}
 <div class="logo"><span>Head</span>room</div>
 <h1>Privacy policy</h1>
 <div class="card">
-<p><b>Effective date:</b> <mark class="blank">[BLANK: the day this goes live]</mark></p>
-<p>Headroom is a personal budgeting app run by Isaac Dragovich as an individual, not a company. It's invite-only: I share it with family and a few friends. This page explains what Headroom keeps about you, why, who helps run it, and how to delete it. Questions go to <mark class="blank">[BLANK: contact email]</mark>.</p>
+<p><b>Effective date:</b> December 12, 2026</p>
+<p>Headroom is a personal budgeting app run by Isaac Dragovich as an individual, not a company. It's invite-only: I share it with family and a few friends. This page explains what Headroom keeps about you, why, who helps run it, and how to delete it. Questions go to me directly, or by email at <mark class="blank">[BLANK: contact email]</mark>.</p>
 <h2>What Headroom collects</h2>
 <ul>
 <li><b>Your sign-in.</b> Your email address and password. Supabase, which runs sign-in, stores the password only in scrambled (hashed) form. If you turn on Face ID sign-in, Face ID stays on your phone; Headroom only stores the passkey your phone creates.</li>
@@ -60,21 +60,24 @@ html.dark mark.blank{background:#422006;color:#FCD34D}
 <h2>The copy on your phone</h2>
 <p>To open instantly, Headroom keeps a copy of your latest figures in your browser's storage on each device you use. Your phone's own lock and encryption protect it. Signing out of Headroom, or deleting your account, erases it from that device.</p>
 <h2>How long it's kept</h2>
-<p>Your data stays in Headroom while your account is open, so your history and trends keep working. <mark class="blank">[BLANK, optional: a set limit, for example "Transactions older than 7 years are deleted automatically." Leave this out if you don't want one.]</mark></p>
-<p>When you delete something, it's removed from the live database right away. Copies in backups are erased within <mark class="blank">[BLANK: number of days, which depends on your Supabase plan's backups]</mark>.</p>
+<p>Your data stays in Headroom while your account is open, so your history and trends keep working. There's no fixed time limit. Instead, you decide when it goes:</p>
+<ul>
+<li>When you disconnect a bank, Headroom stops getting new data from it right away. Its past transactions stay until you delete that bank's history or your account.</li>
+<li>When you delete a bank's history, or your account, that data is removed from the live database right away.</li>
+</ul>
+<p>Copies in Supabase's backups are erased within 7 days.</p>
 <h2>Your choices</h2>
 <ul>
 <li><b>Disconnect a bank</b> (Settings, Banks): Headroom stops getting data from it and ends the connection at Plaid. Its past transactions stay so your history stays right.</li>
 <li><b>Delete a bank's history:</b> removes that bank and everything recorded for it.</li>
 <li><b>Reset:</b> disconnects all your banks and clears synced and imported transactions. Budgets and goals stay.</li>
 <li><b>Delete my account</b> (Settings, Account): disconnects every bank at Plaid and permanently erases your account and everything in it. All that remains is a short log line that a bank was once linked (the bank's name and a connection number), with nothing that points to you.</li>
-<li><b>Ask me:</b> email <mark class="blank">[BLANK: contact email]</mark> to see what Headroom has about you, correct it, or have it deleted. I'll answer within <mark class="blank">[BLANK: number of days, for example 30]</mark>.</li>
+<li><b>Ask me:</b> ask me directly, or email <mark class="blank">[BLANK: contact email]</mark>, to see what Headroom has about you, correct it, or have it deleted. I'll answer within 30 days.</li>
 </ul>
 <h2>Who can see your data</h2>
-<p>Each person sees only their own data, and the database itself enforces that. The keys Plaid issues for your banks stay on Headroom's server and never reach the app on your phone. As the person who runs Headroom, I can see each person's assistant usage and which banks they've connected, to manage costs and fix connection problems. I can also reach the database to keep Headroom running. <mark class="blank">[BLANK: confirm or change: "I only look at someone's financial data when they ask me to fix something."]</mark></p>
+<p>Each person sees only their own data, and the database itself enforces that. The keys Plaid issues for your banks stay on Headroom's server and never reach the app on your phone. As the person who runs Headroom, I can see each person's assistant usage and which banks they've connected, to manage costs and fix connection problems. I can also reach the database to keep Headroom running. I only look at someone's financial data when they ask me for help or to fix a problem.</p>
 <h2>Changes</h2>
-<p>If this policy changes, the date at the top changes too<mark class="blank">[BLANK, optional: ", and I'll let you know in the app"]</mark>.</p>
-<p><mark class="blank">[BLANK, optional: "I review this policy at least once a year." Plaid's form asks whether your deletion and retention policy is reviewed regularly; keep this line only if you'll do it.]</mark></p>
+<p>If this policy changes, the date at the top changes too, and I'll let you know in the app.</p>
 </div>
 </div>
 </body>
