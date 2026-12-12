@@ -44,6 +44,7 @@ button.primary:hover{background:var(--brand2)}
 button.danger{border-color:#FECACA;color:var(--bad)}
 button.mini{padding:4px 9px;font-size:13px;border-radius:8px}
 a.btnlink{display:inline-block;flex:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:13px;color:var(--text);text-decoration:none}a.btnlink:hover{border-color:var(--line2)}
+.gatebody p{margin:0 0 10px;line-height:1.5}.gatebody .lbl{display:block;margin-top:6px}.gatecode{font-size:22px;letter-spacing:6px;width:100%;max-width:220px;text-align:center;padding:8px}.gateerr{min-height:20px;margin-top:6px;color:var(--bad,#b42318)}.gatebtns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}.gatesteps{padding-left:20px;margin:0 0 10px;line-height:1.5}.gatesteps li{margin-bottom:8px}.gateqr img{width:160px;height:160px;background:#fff;border-radius:8px;padding:6px;margin-top:6px}.gatekey{word-break:break-all;font-size:13px}
 button.ghost{background:transparent;border-color:transparent;color:var(--mute)}button.ghost:hover{color:var(--text);background:var(--soft)}
 input,select,textarea{background:#fff;border:1px solid var(--line2);border-radius:9px;padding:8px 10px;max-width:100%;min-width:0;transition:border-color .2s,box-shadow .2s}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(13,148,136,.18)}
@@ -1398,6 +1399,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
       <div id="acctBody"></div>
       <div class="optrow"><div><div class="t">Face ID sign-in</div><div class="d" id="pkStatus">Checking…</div></div><button class="mini primary" id="pkAdd">Set up on this device</button></div>
       <div id="pkList"></div>
+      <div class="optrow" id="mfaRow"></div>
       <div class="optrow"><div><div class="t">Ask for Face ID when opening the app</div><div class="d">Locks Headroom on this device after 5 minutes away. Needs Face ID sign-in set up.</div></div><label class="sw"><input type="checkbox" id="lockOpt"><span></span></label></div>
       <div class="optrow"><div><div class="t">Privacy policy</div><div class="d">What Headroom keeps about you, who helps run it, and how to delete it.</div></div><a class="mini btnlink" href="privacy.html">Read</a></div>
     </div>
@@ -6580,6 +6582,7 @@ function renderAccount() {
   el.innerHTML = `<div class="optrow" style="border-top:0"><div><div class="t">Signed in as</div><div class="d">${esc((S.user && S.user.email) || "")}</div></div><button class="mini" id="acctOut">Sign out</button></div>`;
   $("acctDanger").innerHTML = S.isAdmin ? "" : `<div class="optrow"><div><div class="t">Delete my account</div><div class="d">Disconnects your banks and permanently erases everything you've added to Headroom.</div></div><button class="mini danger" id="acctDel">Delete</button></div>`;
   $("acctOut").onclick = signOut;
+  renderMfaRow();
   if ($("acctDel")) $("acctDel").onclick = async () => {
     if (!await ask("Delete your Headroom account? Your banks are disconnected and all your data is erased. This can't be undone.", { yes: "Delete my account", danger: true })) return;
     if ((prompt('Type DELETE to confirm') || "").trim() !== "DELETE") return toast("Not deleted");
@@ -6751,7 +6754,111 @@ function openLink(token, receivedRedirectUri, itemId) {
   if (receivedRedirectUri) cfg.receivedRedirectUri = receivedRedirectUri;
   Plaid.create(cfg).open();
 }
+// ---------- before a bank connects: agree to how Headroom uses bank data, then two-step sign-in ----------
+// Plaid asks that people agree to the privacy policy and confirm a second step before Plaid Link opens.
+// The server checks both again (plaid function: link_token, reconnect_token, exchange), so the app can't skip them.
+const CONSENT_KEY = "plaid_consent", CONSENT_VER = "2026-12-12";
+/** Shows a bottom sheet and waits for an answer. wire(done) hooks up the buttons; closing the sheet answers false. */
+async function sheetWait(title, sub, html, wire) {
+  // let a sheet that's still closing (the menu that started this, or the step before) finish first
+  if (!$("sheet").classList.contains("hidden")) { closeLayer("sheet"); await new Promise(r => setTimeout(r, RM ? 0 : 240)); }
+  return new Promise(res => {
+    let settled = false;
+    const done = v => { if (settled) return; settled = true; obs.disconnect(); closeLayer("sheet"); res(v); };
+    openLayer("sheet", title, sub, html);
+    const obs = new MutationObserver(() => { if ($("sheet").classList.contains("hidden") && !settled) { settled = true; obs.disconnect(); res(false); } });
+    obs.observe($("sheet"), { attributes: true, attributeFilter: ["class"] });
+    wire(done);
+  });
+}
+async function consentOk() {
+  const c = S.settings[CONSENT_KEY];
+  if (c && c.ver === CONSENT_VER) return true;
+  return sheetWait("Before you connect a bank", "Headroom uses Plaid to connect to your bank.", `
+    <div class="gatebody">
+      <p>When you connect a bank, Plaid sends Headroom your account names, balances, transactions and investments. Headroom stores them to show your budget, forecasts and alerts. It only reads your data and can't move money.</p>
+      <p>You type your bank sign-in into Plaid's own window. Headroom never sees it.</p>
+      <p>You can disconnect a bank, delete its history or delete your account at any time in Settings.</p>
+      <p><a href="privacy.html" target="_blank" rel="noopener">Read the privacy policy</a></p>
+      <div class="gatebtns"><button id="gNo">Not now</button><button id="gYes" class="primary">Agree and continue</button></div>
+    </div>`, done => {
+      $("gNo").onclick = () => done(false);
+      $("gYes").onclick = async () => { $("gYes").disabled = true;
+        const ok = await saveSetting(CONSENT_KEY, { ver: CONSENT_VER, at: new Date().toISOString() });
+        $("gYes").disabled = false; if (ok) done(true); };
+    });
+}
+const mfaErr = e => { const m = (e && e.message) || String(e || ""); return /invalid|code/i.test(m) ? "That code didn't match. Check the newest code in your authenticator app." : m; };
+/** Asks for the 6-digit code from the authenticator app and confirms it with Supabase (the session becomes two-step). */
+function codeSheet(title, sub, intro, factorId) {
+  return sheetWait(title, sub, `
+    <div class="gatebody">${intro}
+      <label class="lbl" for="gCode">6-digit code</label>
+      <input id="gCode" class="gatecode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="123456">
+      <div class="gateerr mute" id="gErr"></div>
+      <div class="gatebtns"><button id="gNo">Cancel</button><button id="gYes" class="primary">Confirm</button></div>
+    </div>`, done => {
+      const go = async () => {
+        const code = $("gCode").value.replace(/\D/g, "");
+        if (code.length !== 6) { $("gErr").textContent = "Enter the 6 digits from your authenticator app."; return; }
+        $("gYes").disabled = true; $("gErr").textContent = "";
+        const { error } = await db.auth.mfa.challengeAndVerify({ factorId, code });
+        $("gYes").disabled = false;
+        if (error) { $("gErr").textContent = mfaErr(error); $("gCode").select(); return; }
+        done(true);
+      };
+      $("gNo").onclick = () => done(false); $("gYes").onclick = go;
+      $("gCode").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+      setTimeout(() => $("gCode").focus(), 250);
+    });
+}
+/** Turns on two-step sign-in: a new authenticator app entry, confirmed with its first code. */
+async function mfaEnroll() {
+  const f = await db.auth.mfa.listFactors();
+  for (const x of ((f.data && f.data.all) || []).filter(x => x.status === "unverified")) await db.auth.mfa.unenroll({ factorId: x.id });  // a setup left half-done
+  const { data, error } = await db.auth.mfa.enroll({ factorType: "totp", friendlyName: "Headroom " + todayISO(), issuer: "Headroom" });
+  if (error) { toast(mfaErr(error), true); return false; }
+  const ok = await codeSheet("Turn on two-step sign-in", "Needed once before you connect a bank.", `
+      <p>Headroom asks for a code from an authenticator app before a bank connects, so nobody else can link one to your account.</p>
+      <ol class="gatesteps">
+        <li>On this phone, tap <a href="${esc(data.totp.uri)}">Add to my authenticator app</a> (Apple Passwords, Google Authenticator, 1Password and others work). On a computer, scan this code with your phone instead:
+          <div class="gateqr"><img src="${esc(data.totp.qr_code)}" alt="QR code for your authenticator app"></div></li>
+        <li>Or type this key into the app: <code class="gatekey">${esc(data.totp.secret)}</code></li>
+        <li>Enter the 6-digit code the app shows for Headroom.</li>
+      </ol>`, data.id);
+  if (!ok) await db.auth.mfa.unenroll({ factorId: data.id }).catch(() => null);
+  else toast("Two-step sign-in is on");
+  return ok;
+}
+/** True once this sign-in has passed two-step sign-in, setting it up the first time. */
+async function mfaOk() {
+  const a = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (a.error) { toast(a.error.message, true); return false; }
+  if (a.data.currentLevel === "aal2") return true;
+  const f = await db.auth.mfa.listFactors(); if (f.error) { toast(f.error.message, true); return false; }
+  const t = (f.data.totp || []).find(x => x.status === "verified");
+  if (!t) return mfaEnroll();
+  return codeSheet("Confirm it's you", "Two-step sign-in", `<p>Enter the code from your authenticator app for Headroom. Headroom asks once each time you sign in, before a bank connects.</p>`, t.id);
+}
+async function bankGate() { return (await consentOk()) && (await mfaOk()); }
+/** Settings > Sign-in & security: two-step sign-in status, with set up and turn off. */
+async function renderMfaRow() {
+  const el = $("mfaRow"); if (!el) return;
+  const f = await db.auth.mfa.listFactors().catch(() => ({}));
+  const t = ((f.data && f.data.totp) || []).find(x => x.status === "verified");
+  el.innerHTML = `<div><div class="t">Two-step sign-in</div><div class="d">${t ? "On. Headroom asks for a code from your authenticator app before a bank connects." : "Off. You'll set it up the first time you connect a bank."}</div></div>
+    <button class="mini${t ? "" : " primary"}" id="mfaBtn">${t ? "Turn off" : "Set up"}</button>`;
+  $("mfaBtn").onclick = async () => {
+    if (!t) { await mfaEnroll(); return renderMfaRow(); }
+    if (!await ask("Turn off two-step sign-in? You'll need to set it up again before you connect or reconnect a bank.", { yes: "Turn off", danger: true })) return;
+    if (!await mfaOk()) return;
+    const { error } = await db.auth.mfa.unenroll({ factorId: t.id });
+    if (error) toast(error.message, true); else toast("Two-step sign-in is off");
+    renderMfaRow();
+  };
+}
 async function startLink(investments) {
+  if (!await bankGate()) return;
   try {
     const { link_token } = await fn({ action: "link_token", redirect_uri: REDIRECT, investments: !!investments });
     store.set("plaid_link_token", link_token); store.set("plaid_link_item", null); openLink(link_token);
@@ -6759,6 +6866,7 @@ async function startLink(investments) {
 }
 /** Reconnect in place: sign in to the same bank again through Plaid, keeping its accounts, transactions and edits. */
 async function startReconnect(itemId) {
+  if (!await bankGate()) return;
   try {
     const { link_token } = await fn({ action: "reconnect_token", item_id: itemId, redirect_uri: REDIRECT });
     store.set("plaid_link_token", link_token); store.set("plaid_link_item", itemId); openLink(link_token, undefined, itemId);
