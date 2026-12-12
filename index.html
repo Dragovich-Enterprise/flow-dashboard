@@ -862,6 +862,56 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   .layer .box,#sheet .box{border-radius:24px 24px 0 0;animation:up .46s var(--spring)}
   .layer.closing .box{animation:down .24s cubic-bezier(.4,0,1,1) both}
 }
+/* ---------- calm Home (Dec 12): on the phone, lists fold into one card of rows; a tap opens the full card. Order: Accounts, Saved, Coming up, Insights, Goals ---------- */
+.acsum .ah b,.savh b,.gih b{text-transform:uppercase}
+.homesum{display:none}
+.upi{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--line2);margin:0 8px 1px 2px;vertical-align:middle}.upi.pay{background:var(--accent)}
+.isc .ii svg{width:16px;height:16px;display:block}
+@media (max-width:760px){
+  /* CALM-PHONE-START */
+  /* one column in a set order; nothing moves after it loads */
+  #p-overview.on{display:flex;flex-direction:column}
+  #p-overview>*{order:90;min-width:0}
+  #mobTop{display:contents}
+  #installHint{order:1}#coverage{order:2}#welcome{order:3}#recapCard{order:4}#leftCard{order:5}
+  #swipe{order:10}#swipeDots{order:11}#homeSum{order:20}#p-overview>.fcrow{order:30}#aiCard{order:70}#homeSetup{order:80}#histCard{order:81}
+  #p-overview #acSum,#p-overview #insWrap,#p-overview #upCard,#p-overview #savCard,#p-overview #giCard{display:none!important}
+  /* the summary card */
+  .homesum{display:block;padding:0!important;overflow:hidden}
+  .homesum:empty{display:none}
+  .hsr{display:flex;align-items:center;gap:12px;padding:0 16px;height:62px;border-top:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .hsr:first-child{border-top:0}
+  .hsr:active{background:var(--soft)}
+  .hsr .hsn{flex:1;min-width:0}
+  .hsr .hsn b{display:block;font-weight:500;font-size:16px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hsr .hsn span{display:block;font-size:12.5px;line-height:1.35;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hsr .hsv{font-weight:600;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .hsr .hsv.neg{color:var(--bad)}
+  .hsr .hgo{color:var(--mute);font-size:20px;margin-left:-4px}
+  /* a card opened from a row, inside the sheet */
+  #homeSlot>*{display:block;margin:0}
+  #homeSlot .card{border:0;box-shadow:none;background:none;padding:0!important;border-radius:0}
+  #homeSlot .acsum .ah{padding:0 0 4px;justify-content:flex-end}#homeSlot .acsum .ah b,#homeSlot .gih,#homeSlot .insh{display:none}
+  #homeSlot .acsum .arow{padding-left:0;padding-right:0}#homeSlot .acsum .afoot{padding-left:0;padding-right:0}
+  #homeSlot .insrow{flex-direction:column;overflow:visible;gap:10px;padding:0;margin:0}#homeSlot .isc{flex:0 0 auto}
+  /* quieter looks: one header style, flat tiles, color only where something needs a look */
+  #p-overview h2,.savh b,.gih b,.acsum .ah b{font-size:15px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}
+  #p-overview h2{margin-bottom:10px}
+  .leftcard .lt>.mute:first-child{font-size:15px;font-weight:600;color:var(--text)}
+  .dtiles{gap:0}
+  #leftCard .dtile{background:none;border-radius:0;padding:4px 0 2px 12px;border-left:1px solid var(--line)}
+  #leftCard .dtile:first-child{border-left:0;padding-left:0}
+  #leftCard .dtile b,#leftCard .dtile b.pos{color:var(--text)}
+  #savCard .sr{background:none;border:0;border-radius:0;padding:2px 0}#savCard .sr+.sr{border-left:1px solid var(--line);padding-left:12px}
+  #savCard .savrates{border-top:1px solid var(--line);padding-top:10px}#savCard .sr b{font-size:20px}
+  #upCard .week{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 0;margin:8px 0 4px}
+  #upCard .day{background:none;border:0;border-radius:8px;min-height:0;padding:4px 2px}
+  #upCard .day.today{background:none;box-shadow:inset 0 -2px 0 var(--accent)}#upCard .day b{font-size:14px}
+  #insights .isc .ii{background:none;width:18px;height:18px;margin-top:1px;color:var(--mute)}
+  #insights .isc .ii.bad{color:var(--bad)}#insights .isc .ii.warn{color:var(--warn)}#insights .isc .ii.ok{color:var(--accent)}
+  #swipe .hero .st.ok{color:var(--mute)}#swipe .hero .st.ok i{color:var(--mute);border-width:1.5px}
+  /* CALM-PHONE-END */
+}
 </style>
 </head>
 <body>
@@ -936,6 +986,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
     <div class="card setupcard" id="homeSetup" hidden></div>
     <div class="card setupcard histcard" id="histCard" hidden></div>
     <div id="mobTop"><div class="swipe" id="swipe"></div><div class="dots" id="swipeDots"></div><div class="card acsum" id="acSum"></div></div>
+    <div class="card homesum" id="homeSum"></div>
     <div class="inswrap" id="insWrap"><div class="insh"><h2>Insights <span class="inscount" id="insCount"></span></h2><button class="insall" id="insAll" hidden>See all</button></div><div class="insrow" id="insights"></div></div>
     <div class="card savcard" id="savCard" hidden></div>
     <div class="card gicard" id="giCard" hidden></div>
@@ -1349,6 +1400,7 @@ addEventListener("pageshow", e => { if (e.persisted) wake(); });
 // ---------- layers (modal + edit sheet) ----------
 function openLayer(id, title, sub, html) {
   const L = $(id), p = id === "modal" ? "m" : "s";
+  if (id === "modal") homeCardBack();
   $(p + "Title").textContent = title; $(p + "Sub").textContent = sub || ""; $(p + "Body").innerHTML = html;
   if (L.classList.contains("hidden")) { L.classList.remove("hidden", "closing"); L.scrollTop = 0; document.body.style.overflow = "hidden"; }
   growBars(L);
@@ -1357,7 +1409,7 @@ function closeLayer(id) {
   const L = $(id); if (L.classList.contains("hidden")) return;
   if (id === "modal") S.drill = null;
   if (RM) done(); else { L.classList.add("closing"); setTimeout(done, 200); }
-  function done() { L.classList.add("hidden"); L.classList.remove("closing");
+  function done() { L.classList.add("hidden"); L.classList.remove("closing"); if (id === "modal") homeCardBack();
     if ($("modal").classList.contains("hidden") && $("sheet").classList.contains("hidden")) document.body.style.overflow = ""; }
 }
 const openModal = (t, s, h) => openLayer("modal", t, s, h);
@@ -1840,7 +1892,7 @@ function renderAll() {
   classify(); S._ver = (S._ver || 0) + 1; S.flags = computeFlags();
   $("rangeLbl").textContent = rangeLabel(); $("rangeBtn").title = rangeSub();
   renderOverview(); renderStrip(); renderTrends(); renderRecurring(); renderBudget();
-  renderTxns(); renderAccts(); renderAcSum(); renderInvest(); renderGoals(); renderGI(); renderSav(); renderSettings(); renderPush(); renderInstallHint(); renderTags(); saveSchedule(); saveCarry(); saveGoalSnap(); saveDigest(); renderAiCard(); renderAiSettings(); renderWelcome(); renderLeft(); renderRecap(); renderSetupCards(); renderForecast(); renderHistCard(); renderHistory();
+  renderTxns(); renderAccts(); renderAcSum(); renderInvest(); renderGoals(); renderGI(); renderSav(); renderSettings(); renderPush(); renderInstallHint(); renderTags(); saveSchedule(); saveCarry(); saveGoalSnap(); saveDigest(); renderAiCard(); renderAiSettings(); renderWelcome(); renderLeft(); renderRecap(); renderSetupCards(); renderForecast(); renderHistCard(); renderHistory(); renderHomeSum();
   if (S.drill) refreshDrill();
 }
 
@@ -2113,7 +2165,7 @@ function renderAcSum() {
   ];
   const chk = sum(rows[0][3]), crd = sum(rows[1][3]);
   const last = A.map(a => a.updated_at).filter(Boolean).sort().pop();
-  $("acSum").innerHTML = `<div class="ah"><b>ACCOUNTS</b><button id="acAdd">Add account</button></div>` + rows.map(([k, name, ic, list, always]) => {
+  $("acSum").innerHTML = `<div class="ah"><b>Accounts</b><button id="acAdd">Add account</button></div>` + rows.map(([k, name, ic, list, always]) => {
     if (k === "net") return `<div class="arow net" data-k="net"><span class="ic">${svgI(ic)}</span><span class="an">Net cash</span><span class="av ${chk - crd < 0 ? "neg" : ""}">${chk - crd < 0 ? "−" : ""}${money(Math.abs(chk - crd))}</span><span class="cv">ⓘ</span></div>`;
     if (!list.length && !always) return "";
     const v = sum(list), open = S._acOpen.has(k);
@@ -3404,12 +3456,18 @@ const HERO_SCRUB = {
     const ch = S.charts.cStack; ch.data.datasets.forEach(ds => { if (ds.type === "line") return; const k = c.g.keys.find(x => c.g.name(x) === ds.label), col = c.g.col[k];
       const thisM = todayISO().slice(0, 7); ds.backgroundColor = c.ms.map((m, j) => m === thisM ? hatch(j === i ? col : fadeHex(col, .55)) : j === i ? col : fadeHex(col, .35)); }); ch.update("none"); drawTrendTop(); },
 };
+const HOME_AXES = ["cPace", "cNet", "cTrend", "cFc"];
 function chart(id, cfg) {
   // Pointer events: a finger lifting off (or the mouse leaving) fires pointerleave, which Chart.js treats as "mouse out" and clears the highlight.
   const options = { animation: false, events: ["pointerdown", "pointermove", "pointerleave", "click"], responsive: true, maintainAspectRatio: false, devicePixelRatio: Math.min(2, window.devicePixelRatio || 1), ...(cfg.options || {}) };
   if (HERO_SCRUB[id] && isMobile()) {
     options.plugins = { ...(options.plugins || {}), tooltip: { ...((options.plugins || {}).tooltip || {}), enabled: false } };
     options.onHover = (e, els, ch) => { const a = ch.getActiveElements(); HERO_SCRUB[id](a.length ? a[0].index : null); };
+  }
+  if (isMobile() && HOME_AXES.includes(id) && options.scales) { // level dates, fewer labels, no vertical grid lines
+    const sc = options.scales = { ...options.scales }, x = sc.x || {}, y = sc.y || {};
+    sc.x = { ...x, grid: { ...(x.grid || {}), display: false }, ticks: { ...(x.ticks || {}), maxRotation: 0, autoSkip: true, maxTicksLimit: 4 } };
+    sc.y = { ...y, ticks: { ...(y.ticks || {}), maxTicksLimit: 4 } };
   }
   const old = S.charts[id];
   if (old && old.config.type === cfg.type && old.canvas === $(id)) { old.data = cfg.data; old.options = options; old.update("none"); return old; }
@@ -4212,7 +4270,7 @@ function renderComingUp() {
   }).join("");
   const list = ev.slice(0, 8), bills7 = ev.filter(e => e.kind === "bill" && dnum(e.d) - dnum(today) < 7).reduce((s, e) => s + e.amt, 0);
   $("upSum").innerHTML = [bills7 ? `<b>${money(bills7)}</b> in bills this week` : "", pay ? `payday ${inDays(pay.d)}` : ""].filter(Boolean).join(" · ").replace(/^p/, m => bills7 ? m : "P");
-  $("upList").innerHTML = list.length ? list.map(e => `<div class="rowline"><span>${e.kind === "pay" ? "💰" : "📅"} ${esc(e.name)} <span class="mute">· ${esc(shortDate(e.d))}, ${inDays(e.d)}</span></span>
+  $("upList").innerHTML = list.length ? list.map(e => `<div class="rowline"><span><i class="upi${e.kind === "pay" ? " pay" : ""}"></i>${esc(e.name)} <span class="mute">· ${esc(shortDate(e.d))}, ${inDays(e.d)}</span></span>
       <span class="${e.kind === "pay" ? "pos" : ""}" style="font-weight:600">${e.kind === "pay" ? "+" : ""}${money2(e.amt)}</span></div>`).join("")
     : `<div class="mute">No bills or paydays in the next two weeks.</div>`;
   clampList($("upList"), 3, "bills and paydays");
@@ -4507,7 +4565,7 @@ function renderHistCard() {
   const names = [...new Set(gaps.map(g => g.bank))], goal = gaps[0].from;
   const who = names.length === 1 ? `Your ${esc(names[0])} history starts ${esc(monY(gaps.map(g => g.to).sort().pop()))}.`
     : `${esc(names.slice(0, -1).join(", "))} and ${esc(names.slice(-1)[0])} start after ${esc(monY(goal))}.`;
-  el.innerHTML = `<div><b>📥 Add older history</b><div class="mute">${who} Add statements back to ${esc(monY(goal))} for a full year of trends.</div></div>
+  el.innerHTML = `<div><b>Add older history</b><div class="mute">${who} Add statements back to ${esc(monY(goal))} for a full year of trends.</div></div>
     <div class="hcb"><button class="primary" id="hcAdd">Add</button><button class="mini ghost" id="hcX" aria-label="Dismiss">✕</button></div>`;
   $("hcAdd").onclick = () => { go("settings"); setTimeout(() => { if (gaps.length === 1) $("impAcct").value = gaps[0].acct.account_id;
     const c = $("impCard"); c.scrollIntoView({ behavior: "smooth", block: "start" }); c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); }, 200); };
@@ -4892,12 +4950,50 @@ function openIncome() {
   $("incBills").onclick = () => { closeModal(); setUpTab("up"); setTimeout(() => $("week").closest(".card").scrollIntoView({ behavior: "smooth", block: "start" }), 220); };
 }
 
+// ---------- Home summary card (phone): one row per list; a tap opens that card in a sheet ----------
+const HOME_SHEETS = { acSum: "Accounts", savCard: "Saved", upCard: "Coming up", insWrap: "Insights", giCard: "Goals & investing" };
+function renderHomeSum() {
+  const el = $("homeSum"); if (!el) return;
+  const tx = (sel, root = document) => { const e = root.querySelector(sel); return e ? e.textContent.replace(/\s+/g, " ").trim() : ""; };
+  const row = (id, title, sub, val, neg) => `<div class="hsr" data-hc="${id}" role="button"><span class="hsn"><b>${esc(title)}</b><span>${esc(sub)}</span></span>${val ? `<span class="hsv ${neg ? "neg" : ""}">${esc(val)}</span>` : ""}<span class="hgo">›</span></div>`;
+  const out = [];
+  if ($("acSum").querySelector(".arow")) out.push(row("acSum", "Accounts", "Net cash " + tx('.arow[data-k="net"] .av', $("acSum")), tx('.arow[data-k="chk"] .av', $("acSum"))));
+  if (!$("savCard").hidden && $("savCard").innerHTML) { const big = $("savCard").querySelector(".savbig");
+    out.push(row("savCard", tx(".savh b", $("savCard")) || "Saved", tx(".savtop .mute", $("savCard")) || tx(".savnone", $("savCard")), big ? big.textContent.trim() : "", big && big.classList.contains("neg"))); }
+  if (tx("#upSum")) out.push(row("upCard", "Coming up", tx("#upSum"), ""));
+  const ins = [...$("insights").querySelectorAll(".isc:not(.ok)")];
+  if ($("insights").children.length) { const top = $("insights").querySelector(".isc.bad .t1") || $("insights").querySelector(".isc .t1");
+    out.push(row("insWrap", "Insights", ins.length ? (top ? top.textContent : "") : "All clear", ins.length ? String(ins.length) : "")); }
+  if (!$("giCard").hidden && $("giCard").innerHTML) { const g = [...$("giCard").querySelectorAll('.girow[data-gt="goals"] .g1 span')].slice(0, 2).map(e => e.textContent.trim()), inv = tx(".giinv .gv", $("giCard"));
+    out.push(row("giCard", "Goals & investing", g.length ? g.join(" · ") : inv ? "Investments" : "Set a goal or link investments", g.length ? "" : inv)); }
+  const html = out.join("");
+  if (el.dataset.h === html) return;
+  el.dataset.h = html; el.innerHTML = html;
+  el.querySelectorAll(".hsr").forEach(r => r.onclick = () => openHomeCard(r.dataset.hc));
+}
+function openHomeCard(id) {
+  const el = $(id); if (!el) return;
+  openModal(HOME_SHEETS[id], "", '<div id="homeSlot"></div>');
+  const ph = document.createComment("home card"); el.replaceWith(ph); S._homeCard = { el, ph };
+  $("homeSlot").appendChild(el);
+  if (id === "savCard") renderSav(); // its bar labels are measured, so draw them now that the card shows
+}
+/** Puts a card opened from the summary back where it lives on Home. */
+function homeCardBack() { const h = S._homeCard; if (!h) return; S._homeCard = null; if (h.ph.parentNode) h.ph.replaceWith(h.el); }
+{ let q = 0; const mo = new MutationObserver(() => { if (!q) { q = 1; requestAnimationFrame(() => { q = 0; renderHomeSum(); }); } });
+  ["acSum", "savCard", "upSum", "insights", "giCard"].forEach(id => $(id) && mo.observe($(id), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] })); }
+/** Plain line icon for an insight, in place of its emoji. */
+function insIcon(e) {
+  const p = /⏱|⌛|⏳/.test(e) ? '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>' : /🚨|⚠|❗|🛑/.test(e) ? '<path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01"/>'
+    : /💸|📈|⬆|🔺/.test(e) ? '<path d="M5 15l7-7 7 7"/>' : /✓|✅|🎉/.test(e) ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>';
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+}
 function renderInsights() {
   const { items, acts } = insightItems(), box = $("insights"), n = items.length;
   // a row of small cards you swipe through; "See all" opens the full list with the same buttons
   box.className = "insrow" + (n === 0 ? " clear one" : n === 1 ? " one" : "");
-  box.innerHTML = n ? items.map(x => `<div class="isc ${x.cls}"><div class="ist"><div class="ii ${x.cls}">${x.ic}</div><div class="t1">${esc(x.t1)}</div></div>${x.t2 ? `<div class="t2">${esc(x.t2)}</div>` : ""}${x.a ? `<div class="acts">${x.a}</div>` : ""}</div>`).join("")
-    : `<div class="isc ok"><div class="ii ok">✓</div><div style="min-width:0"><div class="t1">All clear</div><div class="t2">Nothing unusual in your recent spending.</div></div></div>`;
+  box.innerHTML = n ? items.map(x => `<div class="isc ${x.cls}"><div class="ist"><div class="ii ${x.cls}">${insIcon(x.ic)}</div><div class="t1">${esc(x.t1)}</div></div>${x.t2 ? `<div class="t2">${esc(x.t2)}</div>` : ""}${x.a ? `<div class="acts">${x.a}</div>` : ""}</div>`).join("")
+    : `<div class="isc ok"><div class="ii ok">${insIcon("✓")}</div><div style="min-width:0"><div class="t1">All clear</div><div class="t2">Nothing unusual in your recent spending.</div></div></div>`;
   box.querySelectorAll("[data-a]").forEach(b => b.onclick = () => acts[b.dataset.a]());
   box.scrollLeft = 0;
   $("insCount").textContent = n > 1 ? n : "";
@@ -6088,7 +6184,7 @@ function renderSav() {
   if (!S.savM || !ms.includes(S.savM)) S.savM = savDefault();
   const m = S.savM, v = savingsFor(m), i = ms.indexOf(m);
   el.hidden = false;
-  const head = `<div class="savh"><b>SAVED IN ${esc(monthName(m).toUpperCase())}${v.partial ? " SO FAR" : ""}</b>
+  const head = `<div class="savh"><b>Saved in ${esc(monthName(m))}${v.partial ? " so far" : ""}</b>
     <span class="savnav"><button class="mini ghost" data-sv="-1" ${i >= ms.length - 1 ? "disabled" : ""} aria-label="Earlier month">‹</button><button class="mini ghost" data-sv="1" ${i <= 0 ? "disabled" : ""} aria-label="Later month">›</button></span></div>`;
   if (!(v.take > 0) && !(v.pre > 0)) {
     el.innerHTML = head + `<div class="savnone mute">No pay has come in ${v.partial ? "yet this month" : `in ${esc(monthName(m))}`}, so there's no savings rate to show.</div>`;
@@ -6206,7 +6302,7 @@ function renderGI() {
       ${n > 2 ? sparkSVG(D.vals.slice(i0)) : ""}<span class="gv">${money(total)}</span></div>
       <button class="gimore" data-gt="invest">Holdings and growth ›</button>`;
   } else if (showI) iHTML = empty("inv", "📈", "See your investments grow", "Link a brokerage, 401(k) or IRA to track it next to your budget.", "Link one");
-  el.innerHTML = `<div class="gih"><b>GOALS &amp; INVESTING</b></div><div class="gicols">${gHTML ? `<div class="gisec">${gHTML}</div>` : ""}${iHTML ? `<div class="gisec">${iHTML}</div>` : ""}</div>`;
+  el.innerHTML = `<div class="gih"><b>Goals &amp; investing</b></div><div class="gicols">${gHTML ? `<div class="gisec">${gHTML}</div>` : ""}${iHTML ? `<div class="gisec">${iHTML}</div>` : ""}</div>`;
   growBars(el);
   el.querySelectorAll("[data-gt]").forEach(x => x.onclick = () => go(x.dataset.gt));
   el.querySelectorAll("[data-gi]").forEach(x => x.onclick = () => { if (x.dataset.gi === "inv") return startLink(true); go("goals"); $("addGoal").click(); });
