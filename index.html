@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dsk">
 <head>
 <meta charset="utf-8">
 <!-- Only this site, Supabase and Plaid may run code or receive data. Inline scripts stay allowed because the app lives in this file. -->
@@ -912,6 +912,183 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   #swipe .hero .st.ok{color:var(--mute)}#swipe .hero .st.ok i{color:var(--mute);border-width:1.5px}
   /* CALM-PHONE-END */
 }
+/* ---------- computer layout (Dec 12): the phone's screens, with a side bar in place of the bottom bar. Only with class dsk on <html>, only wider than 760px. DESK-START ---------- */
+.sonly{display:none}.tab svg{display:none}
+@media (min-width:761px){
+  html.dsk{--sbw:236px}
+  /* side bar: the same places as the phone's bottom bar and More menu */
+  .dsk #app{max-width:none;margin:0;padding:22px 36px 64px calc(var(--sbw) + 36px)}
+  .dsk #app>.top,.dsk #app>.pane,.dsk #bankAlert{max-width:1180px;margin-left:auto;margin-right:auto}
+  .dsk .tabs{position:fixed;z-index:60;left:0;top:0;bottom:0;width:var(--sbw);margin:0;display:flex;flex-direction:column;gap:2px;overflow-x:hidden;overflow-y:auto;
+    border:0;border-right:1px solid var(--line);background:var(--card2);padding:20px 12px 16px}
+  .dsk .tabs .ink{display:none}
+  .dsk .sonly{display:block}
+  .dsk .slogo{font-size:22px;font-weight:700;letter-spacing:-.03em;padding:0 12px 20px;white-space:nowrap}.dsk .slogo span{color:var(--accent)}
+  .dsk .tab,.dsk .snav{display:flex;align-items:center;gap:12px;width:100%;flex:0 0 auto;padding:9px 12px;border:0;border-radius:10px;background:none;color:var(--mute);
+    font-weight:500;font-size:14.5px;text-align:left;white-space:nowrap;transition:background-color .15s,color .15s}
+  .dsk .tab[hidden]{display:none}
+  .dsk .tab svg,.dsk .snav svg{display:block;width:20px;height:20px;flex:0 0 auto}
+  .dsk .tab:hover,.dsk .snav:hover{background:var(--fill);color:var(--text)}
+  .dsk .tab:active,.dsk .snav:active{transform:none}
+  .dsk .tab.on{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent-d)}
+  .dsk .snav.on{color:var(--accent-d)}
+  .dsk .ssep{height:1px;background:var(--line);margin:10px 10px}
+  .dsk .sfoot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
+  /* header: the page's name, as on the phone; no date picker where dates don't apply */
+  .dsk .top{padding:2px 0 18px;margin-bottom:4px;flex-wrap:nowrap}
+  .dsk .brand{display:flex;align-items:baseline;gap:12px;flex:1;min-width:0}
+  .dsk .brand .logo{display:none}
+  .dsk #pTitle{display:block;font-size:28px;font-weight:700;letter-spacing:-.03em;color:var(--text);white-space:nowrap}
+  .dsk #app:not(.titled) #pTitle::before{content:"Home"}
+  .dsk #lastSync{white-space:nowrap}
+  .dsk .norange .rangebar{display:none}.dsk .norange .top .btns{margin-left:auto}
+  .dsk #outBtn{display:none}
+  /* cards: the phone's rounder corners; nothing lifts or moves under the mouse */
+  .dsk .card,.dsk .acsum,.dsk .gicard{border-radius:18px}
+  .dsk .card.tap:hover,.dsk .mcard:hover{transform:none}
+
+  /* ----- Home: the phone's order. Headroom today, the four charts, one card of rows, the cash forecast ----- */
+  .dsk #p-overview.on{display:flex;flex-direction:column}
+  .dsk #p-overview>*{order:90;min-width:0}
+  .dsk #installHint{order:1}.dsk #coverage{order:2}.dsk #welcome{order:3}.dsk #recapCard{order:4}.dsk #leftCard{order:5}
+  .dsk #p-overview>.two:not(.fcrow){order:10}.dsk #homeSum{order:20}.dsk #p-overview>.fcrow{order:30}
+  .dsk #aiCard{order:70}.dsk #homeSetup{order:80}.dsk #histCard{order:81}
+  .dsk #p-overview>.strip,.dsk #p-overview>.grid,.dsk #p-overview>.fcrow>.card:not(#fcCard),
+  .dsk #p-overview #acSum,.dsk #p-overview #insWrap,.dsk #p-overview #upCard,.dsk #p-overview #savCard,.dsk #p-overview #giCard{display:none!important}
+  .dsk #p-overview>.fcrow{grid-template-columns:minmax(0,1fr)}
+  .dsk .fcrow:has(>#fcCard[hidden]){display:none}
+  .dsk #p-overview .two:not(:has(.card)){display:none}
+  /* the four charts: two by two, each card laid out like its phone card */
+  .dsk #p-overview>.two:not(.fcrow){grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .dsk #p-overview>.two:not(.fcrow)>.card{display:flex;flex-direction:column;margin:0;padding:18px;overflow:hidden}
+  .dsk #p-overview>.two:not(.fcrow)>.card>.chartbox:not(.donut){flex:1 1 0;min-height:210px;height:auto}
+  .dsk #p-overview>.two h2{font-size:13px;color:var(--mute);font-weight:500;margin-bottom:6px;text-transform:none;letter-spacing:0}
+  .dsk #p-overview>.two h2 .hint{display:none!important}
+  .dsk #paceTitle,.dsk #paceHead{display:none}
+  .dsk #nwHead{min-height:78px;align-content:flex-start;margin-bottom:8px}.dsk #nwHead .v{font-size:34px;letter-spacing:-.03em}
+  .dsk #nwHead .nwch{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block}
+  .dsk #nwY{border:0;background:none}.dsk #nwY button[data-y=fit]{display:none}.dsk #nwY button[data-y=zero]{border:1px solid var(--line);border-radius:8px}
+  .dsk #p-overview>.two .seg button{padding:5px 9px;font-size:12px}
+  .dsk #cTrend{max-height:none}.dsk #p-overview .card:has(#cTrend) .chartbox{min-height:215px}
+  .dsk #p-overview .tsel{border-top:1px solid var(--line);margin:auto -18px -18px;padding:10px 18px}
+  .dsk #catBreak .cbrow:nth-child(n+5){display:none}
+  .dsk #p-overview .donutwrap{grid-template-columns:1fr}.dsk #p-overview .chartbox.donut{height:175px}
+  .dsk #p-overview .cfoot.mobonly:not([hidden]){display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);margin:auto -18px -18px;padding:13px 18px;font-weight:500;font-size:15px;cursor:pointer}
+  .dsk #p-overview .cfoot svg{width:24px;height:24px;color:var(--accent-d);flex:0 0 auto}.dsk #p-overview .cfoot .go{margin-left:auto;color:var(--mute);font-size:18px}
+  .dsk #p-overview .cfoot:hover{background:var(--soft)}
+  /* chart headline: the big figure, and the figure under the mouse while it's over the chart. Fixed sizes, so nothing jumps */
+  .dsk #p-overview .hero.mobonly{display:grid;grid-template-columns:minmax(0,1fr) 112px;align-items:start;column-gap:12px;margin-bottom:8px;min-height:96px;width:100%;max-width:100%;overflow:hidden}
+  .dsk .hero>div:first-child{min-width:0}
+  .dsk .hero .l,.dsk .hero .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dsk .hero .l{font-size:13px;color:var(--mute)}
+  .dsk .hero .v{font-size:36px;font-weight:700;letter-spacing:-.03em;line-height:1.1;margin-top:3px;font-variant-numeric:tabular-nums}
+  .dsk .hero .s{font-size:12px;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums}
+  .dsk .hero .st{display:flex;gap:6px;align-items:center;justify-self:stretch;justify-content:flex-end;min-width:0;text-align:right;font-size:13px;line-height:1.3;color:var(--mute);margin-top:6px;font-variant-numeric:tabular-nums}
+  .dsk .hero .st span{min-width:0}
+  .dsk .hero .st i{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;border:1.5px solid currentColor}
+  .dsk .hero .st.ok i{color:var(--mute)}.dsk .hero .st.bad i{color:var(--bad)}
+  /* quieter looks, as on the phone: one header style, flat tiles */
+  .dsk #p-overview h2,.dsk .savh b,.dsk .gih b,.dsk .acsum .ah b{font-size:15px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}
+  .dsk #p-overview>.two h2{font-size:13px;color:var(--mute);font-weight:500}
+  .dsk .leftcard .lt>.mute:first-child{font-size:15px;font-weight:600;color:var(--text)}
+  .dsk .dtiles{gap:0}
+  .dsk #leftCard .dtile{background:none;border-radius:0;padding:4px 0 2px 14px;border-left:1px solid var(--line)}
+  .dsk #leftCard .dtile:first-child{border-left:0;padding-left:0}
+  .dsk #leftCard .dtile b,.dsk #leftCard .dtile b.pos{color:var(--text)}
+  /* the summary card: Accounts, Saved, Coming up, Insights, Goals; a click opens the full card */
+  .dsk .homesum{display:block;padding:0!important;overflow:hidden}
+  .dsk .homesum:empty{display:none}
+  .dsk .hsr{display:flex;align-items:center;gap:12px;padding:0 18px;height:64px;border-top:1px solid var(--line);cursor:pointer;transition:background-color .15s}
+  .dsk .hsr:first-child{border-top:0}
+  .dsk .hsr:hover{background:var(--soft)}
+  .dsk .hsr .hsn{flex:1;min-width:0}
+  .dsk .hsr .hsn b{display:block;font-weight:500;font-size:15.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dsk .hsr .hsn span{display:block;font-size:12.5px;line-height:1.35;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dsk .hsr .hsv{font-weight:600;font-size:15.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .dsk .hsr .hsv.neg{color:var(--bad)}
+  .dsk .hsr .hgo{color:var(--mute);font-size:20px;margin-left:-4px}
+  /* a card opened from a row, in a window sized like the phone's sheet */
+  .dsk #modal .box:has(#homeSlot){max-width:560px}
+  .dsk #homeSlot>*{display:block;margin:0}
+  .dsk #homeSlot .card{border:0;box-shadow:none;background:none;padding:0!important;border-radius:0}
+  .dsk #homeSlot .acsum .ah{padding:0 0 4px;justify-content:flex-end}.dsk #homeSlot .acsum .ah b,.dsk #homeSlot .gih,.dsk #homeSlot .insh{display:none}
+  .dsk #homeSlot .insrow{flex-direction:column;overflow:visible;gap:10px;padding:0;margin:0}.dsk #homeSlot .isc{flex:0 0 auto}
+  .dsk #homeSlot .upcard .uptabs{display:flex;width:100%;margin-bottom:12px}.dsk #homeSlot .upcard .uptabs button{flex:1;padding:8px 6px;font-size:13.5px}
+  .dsk #homeSlot .upanes{display:block}.dsk #homeSlot .upane{display:none}.dsk #homeSlot .upane.on{display:block}.dsk #homeSlot .upane>h2{display:none}
+  .dsk #homeSlot .upcard .upsum{margin:0 0 10px}
+  .dsk #savCard .sr{background:none;border:0;border-radius:0;padding:2px 0}.dsk #savCard .sr+.sr{border-left:1px solid var(--line);padding-left:12px}
+  .dsk #savCard .savrates{border-top:1px solid var(--line);padding-top:10px}.dsk #savCard .sr b{font-size:20px}
+  .dsk #upCard .week{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 0;margin:8px 0 4px}
+  .dsk #upCard .day{background:none;border:0;border-radius:8px;min-height:0;padding:4px 2px}
+  .dsk #upCard .day.today{background:none;box-shadow:inset 0 -2px 0 var(--accent)}.dsk #upCard .day b{font-size:14px}
+  .dsk #insights .isc .ii{background:none;width:18px;height:18px;margin-top:1px;color:var(--mute)}
+  .dsk #insights .isc .ii.bad{color:var(--bad)}.dsk #insights .isc .ii.warn{color:var(--warn)}.dsk #insights .isc .ii.ok{color:var(--accent)}
+  /* the Accounts rows (the phone's account summary) */
+  .dsk .acsum{padding:0!important;overflow:hidden}
+  .dsk .acsum .ah{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 6px}
+  .dsk .acsum .ah button{background:none;border:0;padding:0;color:var(--accent-d);font-weight:600;font-size:14px}
+  .dsk .arow{display:flex;align-items:center;gap:14px;padding:14px 16px;border-top:1px solid var(--line);cursor:pointer}
+  .dsk .arow:first-of-type{border-top:0}
+  .dsk .arow:hover{background:var(--soft)}
+  .dsk .arow .ic{width:34px;height:34px;border-radius:10px;background:var(--soft);display:grid;place-items:center;color:var(--brand);flex:0 0 auto}
+  .dsk .arow .ic svg{width:19px;height:19px}
+  .dsk .arow .an{flex:1;font-weight:500;font-size:16px}.dsk .arow .av{font-weight:600;font-size:16px;font-variant-numeric:tabular-nums}
+  .dsk .arow .cv{color:var(--mute);transition:transform .25s var(--ease);width:16px;text-align:center}.dsk .arow.open .cv{transform:rotate(180deg)}
+  .dsk .arow.net{background:var(--card2)}
+  .dsk .asub{background:var(--card2);padding:2px 16px 8px 64px;border-top:1px solid var(--line)}
+  .dsk .asub div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;font-size:14px;border-top:1px solid var(--line);cursor:pointer}
+  .dsk .asub div:first-child{border-top:0}.dsk .asub span:first-child{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dsk .afoot{display:flex;justify-content:center;align-items:center;gap:6px;padding:12px;font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
+  .dsk .afoot button{background:none;border:0;padding:0;color:var(--text);font-weight:600;text-decoration:underline;font-size:13px}
+  .dsk #homeSlot .acsum .arow,.dsk #homeSlot .acsum .afoot{padding-left:0;padding-right:0}
+
+  /* ----- the other screens: what the phone tucks away stays tucked away ----- */
+  /* stat cards on Budget, Recurring, Accounts: one strip */
+  .dsk #p-budget>.grid,.dsk #p-recurring>.grid,.dsk #p-accts>.grid,.dsk #p-invest>.grid{grid-template-columns:repeat(3,1fr);gap:0;background:var(--card);border:1px solid var(--line);border-radius:18px;margin-bottom:16px;overflow:hidden;box-shadow:var(--shadow)}
+  .dsk #p-budget>.grid>.card,.dsk #p-recurring>.grid>.card,.dsk #p-accts>.grid>.card,.dsk #p-invest>.grid>.card{border:0;border-radius:0;box-shadow:none;margin:0;padding:14px 18px;background:none;grid-column:auto!important;min-width:0}
+  .dsk #p-budget>.grid>.card+.card,.dsk #p-recurring>.grid>.card+.card,.dsk #p-accts>.grid>.card+.card,.dsk #p-invest>.grid>.card+.card{border-left:1px solid var(--line)}
+  .dsk #p-budget>.grid .big,.dsk #p-recurring>.grid .big,.dsk #p-accts>.grid .big,.dsk #p-invest>.grid .big{font-size:22px;white-space:nowrap}
+  .dsk #p-budget>.grid .sub,.dsk #p-recurring>.grid .sub,.dsk #p-accts>.grid .sub,.dsk #p-invest>.grid .sub{display:none}
+  .dsk #p-budget>.grid #bLeftSub{display:block;font-size:12px;margin-top:2px}
+  /* explainers fold behind an (i) next to the card title */
+  .dsk .explain{display:none!important}.dsk .explain.open{display:block!important;background:var(--card2);border-radius:10px;padding:10px 12px;margin:4px 0 12px!important;font-size:13px}
+  .dsk .ibtn.mobonly{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line2);color:var(--mute);font-size:11px;font-weight:700;font-style:normal;padding:0;margin-left:6px;vertical-align:1px;background:none;text-transform:none;letter-spacing:0}
+  .dsk .ibtn.mobonly:hover{color:var(--text);border-color:var(--mute)}
+  .dsk #p-accts h2.mobonly{display:block}
+  /* Budget: read it first, edit on purpose */
+  .dsk #budEdit{display:inline-flex}
+  .dsk #p-budget:not(.editing) #addBud,.dsk #p-budget:not(.editing) #applyAll,.dsk #p-budget:not(.editing) #budNote,
+  .dsk #p-budget:not(.editing) .bin,.dsk #p-budget:not(.editing) .bdel,.dsk #p-budget:not(.editing) .broll,.dsk #p-budget:not(.editing) .brow>span:empty,.dsk #p-budget:not(.editing) .brow.nob,
+  .dsk #p-budget:not(.editing) .brow:not(.other) .bname .mute{display:none}
+  .dsk #p-budget:not(.editing) .brow{grid-template-columns:minmax(200px,1fr) 2fr}
+  .dsk #p-budget.editing #budEdit{background:var(--brand);color:#fff;border-color:var(--brand)}
+  /* Goals: progress first, the numbers behind Edit */
+  .dsk .goalcard{display:flex;flex-direction:column;background:var(--card)}
+  .dsk .goalcard .goalhead{order:1;margin-bottom:8px}.dsk .goalcard .bar{order:2;margin-top:0!important}.dsk .goalcard .gsum{order:3}.dsk .goalcard .fields{order:4;margin-top:14px}
+  .dsk .goalcard:not(.ed) .fields,.dsk .goalcard:not(.ed) .g-del{display:none}
+  .dsk .goalcard:not(.ed) .g-name{border-color:transparent!important;background:transparent!important;padding:2px 0!important;font-size:17px!important}
+  .dsk .g-tog{display:inline-flex}
+  .dsk .goalcard.ed .g-tog{background:var(--brand);color:#fff;border-color:var(--brand)}
+  /* Accounts: names read as text, become a field when clicked */
+  .dsk .nick{border-color:transparent!important;background:transparent!important;padding:2px 0!important;font-weight:600;font-size:16px!important;box-shadow:none!important}
+  .dsk .nick:focus{border-color:var(--accent)!important;background:var(--card)!important;padding:6px 8px!important}
+}
+/* narrower computers and tablets: the side bar becomes a rail of icons with short labels */
+@media (min-width:761px) and (max-width:1099px){
+  html.dsk{--sbw:84px}
+  .dsk #app{padding-left:calc(var(--sbw) + 24px);padding-right:24px}
+  .dsk .tabs{padding:16px 6px 12px}
+  .dsk .slogo{font-size:0;padding:0 0 14px;text-align:center}.dsk .slogo::before{content:"H";font-size:24px;font-weight:800;color:var(--accent)}
+  .dsk .tab,.dsk .snav{flex-direction:column;gap:4px;padding:9px 2px;font-size:11px;line-height:1.2;text-align:center;white-space:normal}
+  .dsk .ssep{margin:8px 10px}
+}
+/* wide screens: the summary card sits beside the charts */
+@media (min-width:1100px){
+  .dsk #p-overview.on{display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:20px;row-gap:0;align-items:start}
+  .dsk #p-overview>*{grid-column:1}
+  .dsk #homeSum{grid-column:2;grid-row:1 / span 14;position:sticky;top:20px;margin:0}
+}
+/* DESK-END */
 </style>
 </head>
 <body>
@@ -962,16 +1139,20 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
     </div>
   </header>
   <nav class="tabs" id="tabs">
-    <button class="tab on" data-t="overview">Overview</button>
-    <button class="tab" data-t="txns">Transactions</button>
-    <button class="tab" data-t="budget">Budget</button>
-    <button class="tab" data-t="trends">Trends</button>
-    <button class="tab" data-t="recurring">Recurring</button>
-    <button class="tab" data-t="accts">Accounts</button>
-    <button class="tab" data-t="invest">Investments</button>
-    <button class="tab" data-t="goals">Goals</button>
-    <button class="tab" data-t="settings">Settings</button>
-    <button class="tab" data-t="manager" id="mgrTab" hidden>Manager</button>
+    <div class="sonly slogo"><span>Head</span>room</div>
+    <button class="tab on" data-t="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Home</span></button>
+    <button class="tab" data-t="txns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Activity</span></button>
+    <button class="tab" data-t="budget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 6"/></svg><span>Budget</span></button>
+    <button class="tab" data-t="trends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Trends</span></button>
+    <i class="sonly ssep"></i>
+    <button class="tab" data-t="goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/></svg><span>Goals</span></button>
+    <button class="tab" data-t="invest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Investments</span></button>
+    <button class="tab" data-t="recurring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l3.5 3.5L17 10"/><path d="M4 11.5V10a3.5 3.5 0 0 1 3.5-3.5h13"/><path d="M7 21l-3.5-3.5L7 14"/><path d="M20 12.5V14a3.5 3.5 0 0 1-3.5 3.5h-13"/></svg><span>Recurring</span></button>
+    <button class="tab" data-t="accts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 4l9 5.5"/><path d="M5.5 10v7.5M10 10v7.5M14 10v7.5M18.5 10v7.5M3 20h18"/></svg><span>Accounts</span></button>
+    <i class="sonly ssep"></i>
+    <button class="tab" data-t="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><span>Settings</span></button>
+    <button class="tab" data-t="manager" id="mgrTab" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg><span>Manager</span></button>
+    <div class="sonly sfoot"><button class="snav" id="sHide" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.4M6.1 7.6A16 16 0 0 0 3 12s3.5 6 9 6a9 9 0 0 0 3.7-.8"/><path d="M9.9 10a3 3 0 0 0 4.2 4.2"/></svg><span>Hide amounts</span></button><button class="snav" id="sOut" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 16l-4-4 4-4M5 12h10"/></svg><span>Sign out</span></button></div>
     <i class="ink" id="ink"></i>
   </nav>
   <div id="bankAlert"></div>
@@ -1621,6 +1802,8 @@ db.auth.onAuthStateChange(async ev => {
 });
 
 // ---------- navigation ----------
+/** Computer with the phone-style layout (class dsk on <html>): same Home, same calm screens, a side bar in place of the bottom bar. */
+const dsk = () => !isMobile() && document.documentElement.classList.contains("dsk");
 const TITLES = { txns: "Activity", budget: "Budget", trends: "Trends", recurring: "Recurring", accts: "Accounts", invest: "Investments", goals: "Goals", settings: "Settings", manager: "Manager" };
 const NO_RANGE = ["trends", "recurring", "accts", "invest", "goals", "settings", "manager"]; // these screens don't depend on the dates picked
 /** Phone only: show the first n items of a list with a "See all" button for the rest. Stays open once expanded. */
@@ -3457,14 +3640,15 @@ const HERO_SCRUB = {
       const thisM = todayISO().slice(0, 7); ds.backgroundColor = c.ms.map((m, j) => m === thisM ? hatch(j === i ? col : fadeHex(col, .55)) : j === i ? col : fadeHex(col, .35)); }); ch.update("none"); drawTrendTop(); },
 };
 const HOME_AXES = ["cPace", "cNet", "cTrend", "cFc"];
+const DSK_HERO = ["cPace", "cNet"]; // Home line charts on a computer: the card headline follows the mouse, no pop-up (Income vs. spending keeps click-to-pick)
 function chart(id, cfg) {
   // Pointer events: a finger lifting off (or the mouse leaving) fires pointerleave, which Chart.js treats as "mouse out" and clears the highlight.
   const options = { animation: false, events: ["pointerdown", "pointermove", "pointerleave", "click"], responsive: true, maintainAspectRatio: false, devicePixelRatio: Math.min(2, window.devicePixelRatio || 1), ...(cfg.options || {}) };
-  if (HERO_SCRUB[id] && isMobile()) {
+  if (HERO_SCRUB[id] && (isMobile() || (dsk() && DSK_HERO.includes(id)))) {
     options.plugins = { ...(options.plugins || {}), tooltip: { ...((options.plugins || {}).tooltip || {}), enabled: false } };
     options.onHover = (e, els, ch) => { const a = ch.getActiveElements(); HERO_SCRUB[id](a.length ? a[0].index : null); };
   }
-  if (isMobile() && HOME_AXES.includes(id) && options.scales) { // level dates, fewer labels, no vertical grid lines
+  if ((isMobile() || dsk()) && HOME_AXES.includes(id) && options.scales) { // level dates, fewer labels, no vertical grid lines
     const sc = options.scales = { ...options.scales }, x = sc.x || {}, y = sc.y || {};
     sc.x = { ...x, grid: { ...(x.grid || {}), display: false }, ticks: { ...(x.ticks || {}), maxRotation: 0, autoSkip: true, maxTicksLimit: 4 } };
     sc.y = { ...y, ticks: { ...(y.ticks || {}), maxTicksLimit: 4 } };
@@ -3650,7 +3834,7 @@ const NW_RANGES = { "1w": 7, "1m": 30, "3m": 91, "6m": 182, "1y": 365, all: 1e5 
 S.nwRange = store.get("hr_nw_range") || "3m"; S.nwFit = store.get("hr_nw_fit") !== false;
 document.querySelectorAll("#nwRange [data-r]").forEach(b => b.onclick = () => { if (b.disabled) return; S.nwRange = b.dataset.r; store.set("hr_nw_range", S.nwRange); drawNetWorth(); });
 // on phones only the "From $0" chip shows, so it toggles
-document.querySelectorAll("#nwY [data-y]").forEach(b => b.onclick = () => { S.nwFit = b.dataset.y === "fit" ? true : isMobile() ? !S.nwFit : false; store.set("hr_nw_fit", S.nwFit); drawNetWorth(); });
+document.querySelectorAll("#nwY [data-y]").forEach(b => b.onclick = () => { S.nwFit = b.dataset.y === "fit" ? true : (isMobile() || dsk()) ? !S.nwFit : false; store.set("hr_nw_fit", S.nwFit); drawNetWorth(); });
 function drawNetWorth() {
   const cashOnly = S.nwMode === "cash", all = nwSeries(cashOnly);
   const hist = all.start ? dnum(todayISO()) - dnum(all.start) : 0;
@@ -3674,7 +3858,7 @@ function drawNetWorth() {
   // phone: each piece keeps its widest size over the range, and the "Not counting" line keeps its room, so sliding doesn't move anything
   let nwFit = null;
   const fit = () => { if (nwFit && nwFit.ok) return nwFit; const host = $("nwHead");
-    if (!isMobile() || !vals.length) return (nwFit = {});
+    if (!(isMobile() || dsk()) || !vals.length) return (nwFit = {});
     const ps = vals.map((_, k) => nwParts(k, true)).concat(nwParts(vals.length - 1, false)), js = ps.map(p => p.join).filter(Boolean);
     const v = measureText(host, "v", ps.map(p => p.v)), a = measureText(host, "nwch", ps.map(p => p.amt)), w = measureText(host, "nwch nwwhen", ps.map(p => p.when));
     const j = js.length ? measureText(host, "nwjoin", js, host.clientWidth) : { h: 0 };
@@ -5013,7 +5197,7 @@ function insightItems() {
   const today = todayISO(), cur = today.slice(0, 7), day = Number(today.slice(8)), dim = Number(endOfMonth(cur).slice(8));
   // 1. this month vs the same point last month
   const pm = addMonths(cur, -1), now_ = netSpend(monthTx(cur)), then_ = netSpend(monthTx(pm).filter(t => Number(t.date.slice(8)) <= day));
-  if (then_ > 0 && S.months.includes(pm) && !isMobile()) {
+  if (then_ > 0 && S.months.includes(pm) && !isMobile() && !dsk()) { // the spend pace card already says this on the phone and the computer layout
     const d = now_ - then_;
     items.push({ cls: d <= 0 ? "ok" : "warn", ic: d <= 0 ? "📉" : "📈", t1: `You've spent ${money(Math.abs(d))} ${d <= 0 ? "less" : "more"} than this time last month`, t2: `${money(now_)} so far in ${monthLong(cur).split(" ")[0]} vs ${money(then_)} by day ${day} of ${monthLong(pm).split(" ")[0]}` });
   }
@@ -6436,12 +6620,14 @@ function applyTheme() {
   document.querySelectorAll("#themeSeg button").forEach(b => b.classList.toggle("on", b.dataset.th === t));
   if (was !== d) redrawCharts();
 }
-function setHide(on) { S.hide = on; store.set("hr_hide", on); $("hideAmt").checked = on; redrawCharts(); toast(on ? "Amounts hidden" : "Amounts showing"); }
+function setHide(on) { S.hide = on; store.set("hr_hide", on); $("hideAmt").checked = on; $("sHide").classList.toggle("on", on); $("sHide").querySelector("span").textContent = on ? "Show amounts" : "Hide amounts"; redrawCharts(); toast(on ? "Amounts hidden" : "Amounts showing"); }
 document.querySelectorAll("#themeSeg button").forEach(b => b.onclick = () => { store.set("hr_theme", b.dataset.th); applyTheme(); });
 document.querySelectorAll("#setNav [data-sg]").forEach(b => b.onclick = () => { const el = $(b.dataset.sg); if (!el) return;
   const top = el.getBoundingClientRect().top + scrollY - (isMobile() ? 64 : 12); scrollTo({ top, behavior: RM ? "auto" : "smooth" }); });
 $("mgrLink").onclick = () => go("manager");
 $("hideAmt").checked = S.hide; $("hideAmt").onchange = e => setHide(e.target.checked);
+$("sHide").classList.toggle("on", !!S.hide); $("sHide").querySelector("span").textContent = S.hide ? "Show amounts" : "Hide amounts";
+$("sHide").onclick = () => setHide(!S.hide); $("sOut").onclick = signOut;
 try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) {}
 applyTheme();
 
