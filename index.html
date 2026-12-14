@@ -109,6 +109,24 @@ html.calm .mini-bars i{animation:none}
 .note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px;color:var(--mute)}
 .bankalert{border-color:var(--warn);color:var(--text);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:10px 0 0}
 .bankalert b{color:var(--warn)}
+.bankalert{overflow:hidden;transition:height .3s var(--ease),opacity .22s ease,margin .3s var(--ease),padding .3s var(--ease),border-width .3s}
+.bankalert.tuck{opacity:0;margin-top:0!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important;border-width:0}
+.bankalert .bab{display:flex;gap:6px;align-items:center}
+.bankalert .later{background:none;border:0;padding:4px 6px;color:var(--mute);font-weight:500;font-size:13px}
+/* after the first notice: a dot on Accounts (More on the phone) and a line with Reconnect on the Accounts page and card */
+.rcd{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn);flex:0 0 8px}
+.tab.rcdot,#bnav button.rcdot,.pgrid button.rcdot{position:relative}
+.tab.rcdot::after{content:"";position:absolute;top:9px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--warn)}
+#bnav button.rcdot::after{content:"";position:absolute;top:4px;left:calc(50% + 7px);width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 2px var(--bg)}
+.pgrid button.rcdot::after{content:"";position:absolute;top:50%;right:12px;margin-top:-4px;width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.rcline{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 0 12px;border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--warn) 7%,var(--card))}
+.rcline .rct{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.rcline .rct b{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcline .rct span{font-size:12.5px;color:var(--mute)}
+.rcline .mini{flex:0 0 auto}
+.acsum .rcline{margin:2px 16px 8px}
+.hsn b .rcd{width:7px;height:7px;margin-left:7px;vertical-align:2px}
+.acrow .rcwarn{color:var(--warn)}
 .rowline{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .rowline:first-child{border-top:0}.rowline.tap:hover{color:var(--accent-d)}
 .lbl{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
@@ -933,6 +951,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   .dsk .tab:hover,.dsk .snav:hover{background:var(--fill);color:var(--text)}
   .dsk .tab:active,.dsk .snav:active{transform:none}
   .dsk .tab.on{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent-d)}
+  .dsk .tab.rcdot::after{top:50%;right:14px;margin-top:-4px;width:8px;height:8px}
   .dsk .snav.on{color:var(--accent-d)}
   .dsk .ssep{height:1px;background:var(--line);margin:10px 10px}
   .dsk .sfoot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
@@ -1821,7 +1840,7 @@ function clampList(box, n, noun) {
 }
 const MORE = [["goals", "Goals", "🎯"], ["invest", "Investments", "📈"], ["ask", "Ask Headroom", "✨"], ["recurring", "Recurring", "🔁"], ["accts", "Accounts", "🏦"], ["settings", "Settings", "⚙️"], ["manager", "Manager", "👥"]];
 function go(t) {
-  if (t === "more") { openModal("More", "", `<div class="pgrid">${MORE.filter(([k]) => (k !== "ask" || !document.body.classList.contains("no-ai")) && (k !== "manager" || S.isAdmin)).map(([k, l, e]) => `<button data-go="${k}" class="${S.tab === k ? "on" : ""}">${e}&nbsp; ${l}</button>`).join("")}<button data-go="__hide">${S.hide ? "👁&nbsp; Show amounts" : "🙈&nbsp; Hide amounts"}</button></div>
+  if (t === "more") { openModal("More", "", `<div class="pgrid">${MORE.filter(([k]) => (k !== "ask" || !document.body.classList.contains("no-ai")) && (k !== "manager" || S.isAdmin)).map(([k, l, e]) => `<button data-go="${k}" class="${S.tab === k ? "on" : ""}${k === "accts" && tuckedBanks().length ? " rcdot" : ""}">${e}&nbsp; ${l}</button>`).join("")}<button data-go="__hide">${S.hide ? "👁&nbsp; Show amounts" : "🙈&nbsp; Hide amounts"}</button></div>
       <div class="morefoot"><span class="mute">${esc(S.user && S.user.email ? "Signed in as " + S.user.email : "")}</span><button class="danger" id="moreOut">Sign out</button></div>`);
     $("moreOut").onclick = () => { closeModal(); signOut(); };
     if (!S.user) db.auth.getSession().then(({ data }) => { S.user = data && data.session ? data.session.user : null;
@@ -2003,6 +2022,7 @@ async function load() {
   $("lastSync").textContent = last ? "Synced " + timeAgo(last) : ""; $("lastSync").classList.remove("upd");
   const wasPainted = S.painted && !S.loaded;
   S.loaded = true;
+  renderBankAlert();   // again now that the saved settings are in: which banners were already seen, and banks that work again
   // pick up an answer that was being written while the app was closed (before drawing, so a drawing hiccup can't stop it)
   if (!S._aiLoaded) { S._aiLoaded = true; loadAi(); setAskCue(); if (S.chat.job) followJob(); startHistory(); }
   if (same) { saveSchedule(); saveCarry(); saveGoalSnap(); saveDigest(); } // what's on screen is already current: only keep the server's copies up to date
@@ -2049,18 +2069,77 @@ async function loadItemInfo() {
 const NEEDS_RECONNECT = ["ITEM_LOGIN_REQUIRED", "PENDING_EXPIRATION", "PENDING_DISCONNECT", "INVALID_CREDENTIALS", "INSUFFICIENT_CREDENTIALS",
   "INVALID_MFA", "ITEM_LOCKED", "USER_SETUP_REQUIRED", "ACCESS_NOT_GRANTED", "NO_ACCOUNTS", "INVALID_UPDATED_USERNAME"];
 const needsReconnect = it => !!it && !it.off && NEEDS_RECONNECT.includes(it.err);
-/** "Reconnect your bank" banner, on every page, for each bank that has stopped updating until you sign in again. */
+/** "Reconnect your bank". The first time a bank needs a fresh sign-in, a banner shows on every page for that visit.
+ *  After that (the next time the app opens, after 30 minutes away, or on "Later") it moves out of the way: a dot on
+ *  Accounts (More on the phone) and on Home's Accounts row, and a line with Reconnect at the top of Accounts.
+ *  The banner comes back once if another bank breaks, or the same one breaks again after working. */
+S._rcShow = new Set();   // banks whose banner shows during this visit
+const stuckBanks = () => Object.entries(S.items || {}).filter(([, it]) => needsReconnect(it));
+const tuckedBanks = () => stuckBanks().filter(([id]) => !S._rcShow.has(id));
+const tuckedItem = id => !!id && tuckedBanks().some(([k]) => k === id);
+const rcKey = m => JSON.stringify(Object.keys(m || {}).sort().map(k => [k, m[k]]));
+/** Which banks' banners have been seen, and for which problem: on the server (so phone and computer agree) and on this device. */
+function rcSeen() { return { ...(store.get("hr_rcseen") || {}), ...((S.settings && S.settings.reconnect_seen) || {}) }; }
+function rcRemember(map) {
+  store.set("hr_rcseen", map);
+  if (!S.loaded || !S.user || rcKey(map) === rcKey(S.settings && S.settings.reconnect_seen)) return;
+  if (S.settings) S.settings.reconnect_seen = map;
+  db.from("app_settings").upsert({ key: "reconnect_seen", value: map, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" }).then(() => {}, () => {});
+}
+function rcMsg(it) {
+  return it.err === "PENDING_EXPIRATION" || it.err === "PENDING_DISCONNECT" ? "Sign-in expires soon"
+    : `Needs a fresh sign-in${it.errAt ? " · stopped updating " + timeAgo(it.errAt) : ""}`;
+}
+/** The quiet line for each tucked-away bank (Accounts page and the Accounts card). */
+function rcLinesHTML() {
+  return tuckedBanks().map(([id, it]) => `<div class="rcline"><span class="rcd"></span><span class="rct"><b>${esc(it.name)}</b><span>${rcMsg(it)}</span></span><button class="mini primary" data-reconnect="${esc(id)}">Reconnect</button></div>`).join("");
+}
+const bindReconnect = el => el && el.querySelectorAll("[data-reconnect]").forEach(b => b.onclick = e => { e.stopPropagation(); startReconnect(b.dataset.reconnect); });
 function renderBankAlert() {
   const el = $("bankAlert"); if (!el) return;
-  const stuck = Object.entries(S.items || {}).filter(([, it]) => needsReconnect(it));
-  el.innerHTML = stuck.map(([id, it]) => {
+  if (!S.loaded && !S.painted) return;   // wait for the saved settings: they say which banners were already seen
+  const stuck = stuckBanks(), seen = rcSeen(), next = {};
+  stuck.forEach(([id, it]) => { if (seen[id] !== it.err) S._rcShow.add(id); next[id] = it.err; });
+  // first fresh data of this visit: a banner drawn from the saved copy that the other device has since seen folds away
+  if (S.loaded && !S._rcFresh) { S._rcFresh = true; const srv = (S.settings && S.settings.reconnect_seen) || {};
+    const drop = stuck.filter(([id, it]) => S._rcShow.has(id) && srv[id] === it.err).map(([id]) => id);
+    if (drop.length) setTimeout(() => rcTuck(drop), 0); }
+  [...S._rcShow].forEach(id => { if (!stuck.some(([k]) => k === id)) S._rcShow.delete(id); });
+  // a bank that works again is forgotten (only once fresh data says so), so the banner comes back if it breaks later
+  if (!S.loaded) Object.keys(seen).forEach(id => { if (!(id in next)) next[id] = seen[id]; });
+  rcRemember(next);
+  const html = stuck.filter(([id]) => S._rcShow.has(id)).map(([id, it]) => {
     const soon = it.err === "PENDING_EXPIRATION" || it.err === "PENDING_DISCONNECT";
     const msg = soon ? `${esc(it.name)}'s connection expires soon. Reconnect to keep it updating.`
       : `${esc(it.name)} needs you to sign in again, so it stopped updating${it.errAt ? " " + timeAgo(it.errAt) : ""}. Your history is safe.`;
-    return `<div class="note bankalert"><span><b>Reconnect your bank</b><br>${msg}</span><button class="mini primary" data-reconnect="${esc(id)}">Reconnect</button></div>`;
+    return `<div class="note bankalert" data-id="${esc(id)}"><span><b>Reconnect your bank</b><br>${msg}</span><span class="bab"><button class="later" data-later="${esc(id)}">Later</button><button class="mini primary" data-reconnect="${esc(id)}">Reconnect</button></span></div>`;
   }).join("");
-  el.querySelectorAll("[data-reconnect]").forEach(b => b.onclick = () => startReconnect(b.dataset.reconnect));
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; bindReconnect(el);
+    el.querySelectorAll("[data-later]").forEach(b => b.onclick = () => rcTuck([b.dataset.later])); }
+  renderRcQuiet();
 }
+/** Fold banners away smoothly (no jump), then show their banks in the quiet spots. */
+function rcTuck(ids) {
+  ids = ids.filter(id => S._rcShow.has(id)); if (!ids.length) return;
+  const boxes = [...document.querySelectorAll("#bankAlert .bankalert")].filter(b => ids.includes(b.dataset.id));
+  const done = () => { ids.forEach(id => S._rcShow.delete(id)); renderBankAlert(); };
+  if (!boxes.length || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
+  boxes.forEach(b => { b.style.height = b.offsetHeight + "px"; b.offsetHeight; b.classList.add("tuck"); b.style.height = "0px"; });
+  setTimeout(done, 320);
+}
+/** The dots and lines that stand in for the banner once it has been seen. Redraws Accounts only when the set changes. */
+function renderRcQuiet() {
+  const on = tuckedBanks().length > 0;
+  document.querySelectorAll('.tab[data-t="accts"], #bnav [data-t="more"]').forEach(b => b.classList.toggle("rcdot", on));
+  const sig = rcKey(Object.fromEntries(tuckedBanks().map(([id, it]) => [id, it.err + (it.errAt || "")])));
+  if (sig === S._rcSig) return; S._rcSig = sig;
+  if (S.accts && S.accts.length !== undefined && $("acctGroups") && $("acSum")) { try { renderAccts(); renderAcSum(); } catch (e) {} }
+}
+// back after 30 minutes or more: this visit is over, so a banner that has been seen moves out of the way
+{ let away = 0; document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { away = Date.now(); return; }
+  if (away && Date.now() - away > 30 * 60e3) setTimeout(() => rcTuck([...S._rcShow]), 600);
+  away = 0; }); }
 function timeAgo(iso) { const s = (Date.now() - Date.parse(iso)) / 1000; if (s < 90) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago"; if (s < 86400) return Math.round(s / 3600) + " h ago"; return Math.round(s / 86400) + " d ago"; }
 async function saveSetting(key, value) {
   const { error } = await db.from("app_settings").upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" });
@@ -2352,7 +2431,7 @@ function renderAcSum() {
   ];
   const chk = sum(rows[0][3]), crd = sum(rows[1][3]);
   const last = A.map(a => a.updated_at).filter(Boolean).sort().pop();
-  $("acSum").innerHTML = `<div class="ah"><b>Accounts</b><button id="acAdd">Add account</button></div>` + rows.map(([k, name, ic, list, always]) => {
+  $("acSum").innerHTML = `<div class="ah"><b>Accounts</b><button id="acAdd">Add account</button></div>` + rcLinesHTML() + rows.map(([k, name, ic, list, always]) => {
     if (k === "net") return `<div class="arow net" data-k="net"><span class="ic">${svgI(ic)}</span><span class="an">Net cash</span><span class="av ${chk - crd < 0 ? "neg" : ""}">${chk - crd < 0 ? "−" : ""}${money(Math.abs(chk - crd))}</span><span class="cv">ⓘ</span></div>`;
     if (!list.length && !always) return "";
     const v = sum(list), open = S._acOpen.has(k);
@@ -2364,7 +2443,7 @@ function renderAcSum() {
     S._acOpen.has(k) ? S._acOpen.delete(k) : S._acOpen.add(k); renderAcSum(); });
   $("acSum").querySelectorAll(".asub [data-id]").forEach(d => d.onclick = () => acctDetail(d.dataset.id));
   $("acSum").querySelectorAll(".asub [data-go]").forEach(d => d.onclick = () => go(d.dataset.go));
-  $("acSync").onclick = doSync; $("acAdd").onclick = addAccountMenu;
+  $("acSync").onclick = doSync; $("acAdd").onclick = addAccountMenu; bindReconnect($("acSum"));
 }
 $("paceFoot").onclick = () => openIncome();
 
@@ -5149,7 +5228,7 @@ function renderHomeSum() {
   const tx = (sel, root = document) => { const e = root.querySelector(sel); return e ? e.textContent.replace(/\s+/g, " ").trim() : ""; };
   const row = (id, title, sub, val, neg) => `<div class="hsr" data-hc="${id}" role="button"><span class="hsn"><b>${esc(title)}</b><span>${esc(sub)}</span></span>${val ? `<span class="hsv ${neg ? "neg" : ""}">${esc(val)}</span>` : ""}<span class="hgo">›</span></div>`;
   const out = [];
-  if ($("acSum").querySelector(".arow")) out.push(row("acSum", "Accounts", "Net cash " + tx('.arow[data-k="net"] .av', $("acSum")), tx('.arow[data-k="chk"] .av', $("acSum"))));
+  if ($("acSum").querySelector(".arow")) out.push(row("acSum", $("acSum").querySelector(".rcline") ? "Accounts\u0000" : "Accounts", "Net cash " + tx('.arow[data-k="net"] .av', $("acSum")), tx('.arow[data-k="chk"] .av', $("acSum"))));
   if (!$("savCard").hidden && $("savCard").innerHTML) { const big = $("savCard").querySelector(".savbig");
     out.push(row("savCard", tx(".savh b", $("savCard")) || "Saved", tx(".savtop .mute", $("savCard")) || tx(".savnone", $("savCard")), big ? big.textContent.trim() : "", big && big.classList.contains("neg"))); }
   if (tx("#upSum")) out.push(row("upCard", "Coming up", tx("#upSum"), ""));
@@ -5158,7 +5237,7 @@ function renderHomeSum() {
     out.push(row("insWrap", "Insights", ins.length ? (top ? top.textContent : "") : "All clear", ins.length ? String(ins.length) : "")); }
   if (!$("giCard").hidden && $("giCard").innerHTML) { const g = [...$("giCard").querySelectorAll('.girow[data-gt="goals"] .g1 span')].slice(0, 2).map(e => e.textContent.trim()), inv = tx(".giinv .gv", $("giCard"));
     out.push(row("giCard", "Goals & investing", g.length ? g.join(" · ") : inv ? "Investments" : "Set a goal or link investments", g.length ? "" : inv)); }
-  const html = out.join("");
+  const html = out.join("").replace("Accounts\u0000", 'Accounts<span class="rcd" title="A bank needs a fresh sign-in"></span>');
   if (el.dataset.h === html) return;
   el.dataset.h = html; el.innerHTML = html;
   el.querySelectorAll(".hsr").forEach(r => r.onclick = () => openHomeCard(r.dataset.hc));
@@ -5648,12 +5727,13 @@ function renderAccts() {
   // one line per account: name, what it is, balance. Tap for its history, its name and whether it counts in the budget.
   const row = (id, name, sub, amt, cls) => `<div class="acrow" data-id="${esc(id)}" role="button" tabindex="0"><div class="ian"><span>${esc(name)}</span><span class="mute">${sub}</span></div><b class="${cls || ""}">${amt}</b><span class="acv" aria-hidden="true">›</span></div>`;
   const head = (title, total, owed) => `<div class="acgh"><span>${title}</span><span class="${owed && total > 0.5 ? "neg" : ""}">${owed ? "owed " : ""}${money(total)}</span></div>`;
-  $("acctGroups").innerHTML = GROUPS.map(([title, f]) => {
+  $("acctGroups").innerHTML = rcLinesHTML() + GROUPS.map(([title, f]) => {
     const list = shownAccts().filter(f); if (!list.length) return "";
     const owed = title === "Credit cards" || title === "Loans";
     const total = list.reduce((s, a) => s + Number(a.current_balance || 0), 0);
     return `<div class="acgrp">${head(title, total, owed)}${list.map(a => row(a.account_id, a.nickname || a.name,
-      esc(SUB[a.subtype] || a.subtype || a.type) + (a.mask ? " ••" + esc(a.mask) : "") + (a.type !== "investment" && hidden.includes(a.account_id) ? " · not in budget" : ""),
+      esc(SUB[a.subtype] || a.subtype || a.type) + (a.mask ? " ••" + esc(a.mask) : "") + (a.type !== "investment" && hidden.includes(a.account_id) ? " · not in budget" : "")
+        + (tuckedItem(a.item_id) ? ` · <span class="rcwarn">needs sign-in</span>` : ""),
       money(Number(a.current_balance || 0)))).join("")}</div>`;
   }).join("") + (manualAll().length ? (() => { const t = manualAll().reduce((s, x) => s + (isDebtKind(x.kind) ? -1 : 1) * Number(x.value || 0), 0);
       return `<div class="acgrp"><div class="acgh"><span>Added by you</span><span class="${t < 0 ? "neg" : ""}">${t < 0 ? "−" : ""}${money(Math.abs(t))}</span></div>`
@@ -5661,6 +5741,7 @@ function renderAccts() {
     + (nEmpty ? `<div class="mute acmore"><a href="#" class="link" id="toggleEmpty">${S.showEmpty ? "Hide empty accounts" : `${nEmpty} empty account${nEmpty > 1 ? "s" : ""} hidden · show`}</a></div>` : "")
     || `<div class="mute">No accounts linked yet.</div>`;
   if ($("toggleEmpty")) $("toggleEmpty").onclick = e => { e.preventDefault(); S.showEmpty = !S.showEmpty; renderAccts(); renderAcSum(); };
+  bindReconnect($("acctGroups"));
   $("acctGroups").querySelectorAll(".acrow").forEach(r => { r.onclick = () => acctDetail(r.dataset.id); r.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); acctDetail(r.dataset.id); } }; });
 }
 /** The name and "Count in budget" for a linked account, in its sheet (they used to sit on every row of the Accounts page). */
@@ -6894,6 +6975,8 @@ async function doSync() {
   followSync();
 }
 /** Read how the server's sync is going; reload when it collects something, and stop when it's done. */
+/** Where the Reconnect button is right now: on the banner, or (once it's been seen) in Accounts. */
+const rcWhere = () => S._rcShow.size ? "Tap Reconnect." : "Reconnect it in Accounts.";
 async function followSync() {
   clearTimeout(bankSyncT); bankSyncT = 0;
   const w = store.get("hr_syncrun");
@@ -6904,7 +6987,7 @@ async function followSync() {
     v = data && data.value; at = data && data.updated_at; }
   catch (e) { if (!document.hidden) bankSyncT = setTimeout(followSync, 4000); return; }   // offline for a moment: look again
   const going = v && v.id === w.id && (v.status === "running" || v.status === "checking") && !(at && Date.now() - Date.parse(at) > 4 * 60e3);
-  const banks = v && v.stuck && v.stuck.length ? `${v.stuck.join(", ")} needs you to sign in again. Tap Reconnect.` : "";
+  const banks = v && v.stuck && v.stuck.length ? `${v.stuck.join(", ")} needs you to sign in again. ${rcWhere()}` : "";
   if (going) {
     if (v.status === "checking" && w.seen === "running") {   // first collect is in: show it while the server takes its second look
       store.set("hr_syncrun", { ...w, seen: "checking" }); try { await load(); } catch (e) {} loadInvHistory(true);
@@ -6931,7 +7014,7 @@ async function legacySync() {
   try { await fn({ action: "refresh" }).catch(() => null);
     const r = await fn({ action: "sync" }); await load(); loadInvHistory(true);
     const stuck = (r.synced || []).filter(x => x.needs_reconnect), notes = (r.synced || []).filter(x => x.error && !x.needs_reconnect).map(x => x.error);
-    if (stuck.length) toast(`${stuck.map(x => x.institution || "A bank").join(", ")} needs you to sign in again. Tap Reconnect.`, true);
+    if (stuck.length) toast(`${stuck.map(x => x.institution || "A bank").join(", ")} needs you to sign in again. ${rcWhere()}`, true);
     else if (notes.length) toast("Synced, with issues: " + notes[0], true); else toast("Asked your banks for new activity; checking again in a moment…");
     setTimeout(async () => { try { const r2 = await fn({ action: "sync" }), n = (r2.synced || []).reduce((s, x) => s + (x.added || 0), 0);
       if (n) await load(); toast(n ? `${n} new transaction${n > 1 ? "s" : ""} ✓` : "Up to date ✓"); } catch (e) { /* the scheduled syncs will catch up */ }
