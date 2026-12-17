@@ -1117,7 +1117,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
 <div id="login" class="hidden">
   <div class="logo"><span>Head</span>room</div>
   <p class="mute">Sign in to view your finances</p>
-  <button class="primary hidden" id="pkLogin" style="margin-bottom:14px">Sign in with Face ID</button>
+  <button class="primary hidden" id="pkLogin" data-bio style="margin-bottom:14px">Sign in with Face ID</button>
   <div class="mute hidden" id="pkOr" style="margin:-4px 0 12px">or use your password</div>
   <input id="email" type="email" placeholder="Email" autocomplete="username">
   <input id="password" type="password" placeholder="Password" autocomplete="current-password">
@@ -1141,7 +1141,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   <img src="icons/icon-180.png" alt="" width="72" height="72" style="border-radius:18px">
   <div class="logo" style="margin-top:14px"><span>Head</span>room</div>
   <p class="mute">Locked</p>
-  <button class="primary" id="unlockBtn">Unlock with Face ID</button>
+  <button class="primary" id="unlockBtn" data-bio>Unlock with Face ID</button>
   <div style="margin-top:14px"><a class="link mute" id="lockPw">Use my password instead</a></div>
   <div id="lockErr" class="neg" style="margin-top:10px;min-height:20px;font-size:14px"></div>
 </div></div>
@@ -1365,7 +1365,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
       <div id="histList"></div>
       <div class="mute" style="margin:12px 0 10px">Add older activity from statement PDFs or a CSV. Anything your bank already sent is skipped.</div>
       <div class="filters"><select id="impAcct"></select><input type="file" id="impFile" accept=".csv,.pdf,application/pdf,text/csv" multiple>
-        <label class="mute" id="impPosL"><input type="checkbox" id="impPos"> single "Amount" column: positive = money spent</label></div>
+        <label class="mute" id="impPosL"><input type="checkbox" id="impPos"> My file has one Amount column where spending is a positive number</label></div>
       <div class="btns"><button id="impBtn" class="primary">Read &amp; review</button><span class="mute" id="impOut"></span></div>
       <div id="impPrev" style="margin-top:12px"></div>
       <div id="impList" style="margin-top:12px"></div></div>
@@ -1416,10 +1416,10 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
     <section class="setgrp" id="sg-acct"><h3 class="gh">Account</h3>
     <div class="card" id="acctSet"><h2>Sign-in &amp; security</h2>
       <div id="acctBody"></div>
-      <div class="optrow"><div><div class="t">Face ID sign-in</div><div class="d" id="pkStatus">Checking…</div></div><button class="mini primary" id="pkAdd">Set up on this device</button></div>
+      <div class="optrow"><div><div class="t" data-bio>Face ID sign-in</div><div class="d" id="pkStatus">Checking…</div></div><button class="mini primary" id="pkAdd">Set up on this device</button></div>
       <div id="pkList"></div>
       <div class="optrow" id="mfaRow"></div>
-      <div class="optrow"><div><div class="t">Ask for Face ID when opening the app</div><div class="d">Locks Headroom on this device after 5 minutes away. Needs Face ID sign-in set up.</div></div><label class="sw"><input type="checkbox" id="lockOpt"><span></span></label></div>
+      <div class="optrow"><div><div class="t" data-bio>Ask for Face ID when opening the app</div><div class="d" data-bio>Locks Headroom on this device after 5 minutes away. Needs Face ID sign-in set up.</div></div><label class="sw"><input type="checkbox" id="lockOpt"><span></span></label></div>
       <div class="optrow"><div><div class="t">Privacy policy</div><div class="d">What Headroom keeps about you, who helps run it, and how to delete it.</div></div><a class="mini btnlink" href="privacy.html">Read</a></div>
     </div>
     <div class="card dz"><h2>Start over</h2>
@@ -1764,7 +1764,7 @@ $("suBtn").onclick = async () => {
   const j = await signupCall({ action: "create", code: inviteCode(), email, password: pw });
   if (!j.ok) { $("suErr").textContent = j.error || "Couldn't create the account."; $("suBtn").disabled = false; $("suBtn").textContent = "Create account"; return; }
   const { data: li, error } = await db.auth.signInWithPassword({ email, password: pw });
-  if (error) { $("suErr").textContent = error.message; $("suBtn").disabled = false; $("suBtn").textContent = "Create account"; return; }
+  if (error) { $("suErr").textContent = authMsg(error); $("suBtn").disabled = false; $("suBtn").textContent = "Create account"; return; }
   clearInvite(); S.user = li.user; S.welcome = true; $("signup").classList.add("hidden"); show(true); await load(); offerFaceId();
 };
 $("suPw2").addEventListener("keydown", e => { if (e.key === "Enter") $("suBtn").click(); });
@@ -1795,20 +1795,27 @@ function resumeLater(pre, n) {
     else if (n < 6) resumeLater(pre, n + 1);
   }, Math.min(30000, 2500 * 2 ** (n - 1)));
 }
+/** Supabase's sign-in errors in plain words; anything unexpected passes through as is. */
+const authMsg = e => { const m = (e && e.message) || String(e);
+  if (/invalid login credentials/i.test(m)) return "That email and password don't match. Try again, or tap Forgot password.";
+  if (/email not confirmed/i.test(m)) return "This email isn't confirmed yet. Check your inbox for the confirmation link.";
+  if (/rate limit|too many/i.test(m)) return "Too many tries. Wait a minute, then try again.";
+  if (/failed to fetch|network/i.test(m)) return "Couldn't reach Headroom. Check your connection and try again.";
+  return m; };
 function show(on) { $("login").classList.toggle("hidden", on); $("app").classList.toggle("hidden", !on); $("bnav").style.display = on ? "" : "none"; }
 $("loginBtn").onclick = async () => {
   $("err").textContent = ""; $("loginBtn").disabled = true;
   const { data: li, error } = await db.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
   if (li && li.user) S.user = li.user;
   $("loginBtn").disabled = false;
-  if (error) { $("err").textContent = error.message; return; }
+  if (error) { $("err").textContent = authMsg(error); return; }
   show(true); await load(); offerFaceId();
 };
 $("password").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
 $("forgot").onclick = async () => {
-  const email = $("email").value.trim(); if (!email) { $("err").textContent = "Type your email first."; return; }
+  const email = $("email").value.trim(); if (!email) { $("err").textContent = "Type your email above, then tap Forgot password again."; return; }
   const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-  $("err").textContent = error ? error.message : "Check your email for a reset link.";
+  $("err").textContent = error ? authMsg(error) : "Check your email for a link to set a new password.";
 };
 /** Sign out and leave nothing of this person's behind on the device (the next person may share the phone). */
 const PERSONAL_KEYS = ["hr_chat", "hr_chats", "plaid_link_token", "plaid_link_item", "hr_lock", "hr_pk_offered", "hr_slide", "hr_hist_hide", "hr_recap_seen", "hr_invhist", "hr_inv_range", "hr_gi_hide", "hr_uptab", "hr_pack_sig"];
@@ -2466,7 +2473,7 @@ async function ai(body) {
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token, apikey: SUPABASE_KEY }, body: JSON.stringify(body) }); }
   catch (e) { return { error: "Couldn't reach the assistant. Check your connection and try again.", offline: true }; }
   const j = await r.json().catch(() => ({ error: "The assistant didn't answer. Try again in a moment." }));
-  if (!r.ok && !j.error) j.error = `The assistant failed (${r.status})`;
+  if (!r.ok && !j.error) j.error = "The assistant ran into a problem. Try again in a moment.";
   return j;
 }
 const r0 = n => Math.round(n), r2 = n => Math.round(n * 100) / 100;
@@ -3095,7 +3102,7 @@ function renderChat(status) {
   const log = $("chatLog"), out = []; status = status || jobStatus();
   $("chatSub").textContent = S.chat.msgs.length ? (S.chat.title || chatTitle(S.chat)) : "Answers come from your own numbers";
   if (!S.chat.msgs.length) out.push(`<div class="msg a"><p>Hi! Ask me anything about your money. I look up your real numbers before answering.</p></div>
-    <div class="chatsug">${["How are we doing this month?", "Where can we cut back?", "What should my grocery budget be?", "What bills are coming up?", "Compare dining this month vs last"].map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`);
+    <div class="chatsug">${["How's this month going?", "Where can I cut back?", "What should my grocery budget be?", "What bills are coming up?", "Compare dining this month vs last"].map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`);
   // each answer (everything after a question) gets a small Save as PDF / Excel row once it's finished
   const groups = []; let g = null;
   const close = writing => { if (g && !writing) { const i = groups.push(g) - 1, row = dlRow(g, i); if (row) out.push(row); } g = null; };
@@ -5108,7 +5115,7 @@ const restOf = P => `rest of ${monthLong(P.m).split(" ")[0].slice(0, 3)} · ${P.
 /** Home's headline: what you can spend per day, by budget, by income and by checking. The details sit behind a tap. */
 function renderLeft() {
   const el = $("leftCard"), L = leftToSpend(); el.hidden = !L; if (!L) return;
-  el.innerHTML = `<div class="lt"><span class="mute">Headroom today</span><span class="mute lrest">${restOf(L.P)}</span></div>
+  el.innerHTML = `<div class="lt"><span class="mute">Can spend per day</span><span class="mute lrest">${restOf(L.P)}</span></div>
     ${dayTiles()}${(() => { const T = monthPace(); return T ? `<div class="ls lpace"><span class="${T.over ? "warnc" : "pos"}">${T.over ? "▲ Over target" : "✓ On pace"}</span> · everyday spending <b>${money(T.perDay)}</b>/day so far vs. ${money(T.target)} target</div>` : ""; })()}<span class="go">›</span>`;
   el.onclick = () => openPlan();
   const c = el.querySelector('[data-dt="cash"]'); if (c) c.onclick = e => { e.stopPropagation(); openForecast(); };
@@ -5234,7 +5241,7 @@ function renderHomeSum() {
   if (tx("#upSum")) out.push(row("upCard", "Coming up", tx("#upSum"), ""));
   const ins = [...$("insights").querySelectorAll(".isc:not(.ok)")];
   if ($("insights").children.length) { const top = $("insights").querySelector(".isc.bad .t1") || $("insights").querySelector(".isc .t1");
-    out.push(row("insWrap", "Insights", ins.length ? (top ? top.textContent : "") : "All clear", ins.length ? String(ins.length) : "")); }
+    out.push(row("insWrap", "Insights", ins.length ? (top ? top.textContent : "") : S.tx.length ? "All clear" : "Nothing to flag yet", ins.length ? String(ins.length) : "")); }
   if (!$("giCard").hidden && $("giCard").innerHTML) { const g = [...$("giCard").querySelectorAll('.girow[data-gt="goals"] .g1 span')].slice(0, 2).map(e => e.textContent.trim()), inv = tx(".giinv .gv", $("giCard"));
     out.push(row("giCard", "Goals & investing", g.length ? g.join(" · ") : inv ? "Investments" : "Set a goal or link investments", g.length ? "" : inv)); }
   const html = out.join("").replace("Accounts\u0000", 'Accounts<span class="rcd" title="A bank needs a fresh sign-in"></span>');
@@ -5264,7 +5271,7 @@ function renderInsights() {
   // a row of small cards you swipe through; "See all" opens the full list with the same buttons
   box.className = "insrow" + (n === 0 ? " clear one" : n === 1 ? " one" : "");
   box.innerHTML = n ? items.map(x => `<div class="isc ${x.cls}"><div class="ist"><div class="ii ${x.cls}">${insIcon(x.ic)}</div><div class="t1">${esc(x.t1)}</div></div>${x.t2 ? `<div class="t2">${esc(x.t2)}</div>` : ""}${x.a ? `<div class="acts">${x.a}</div>` : ""}</div>`).join("")
-    : `<div class="isc ok"><div class="ii ok">${insIcon("✓")}</div><div style="min-width:0"><div class="t1">All clear</div><div class="t2">Nothing unusual in your recent spending.</div></div></div>`;
+    : `<div class="isc ok"><div class="ii ok">${insIcon("✓")}</div><div style="min-width:0"><div class="t1">${S.tx.length ? "All clear" : "Nothing to flag yet"}</div><div class="t2">${S.tx.length ? "Nothing unusual in your recent spending." : "Insights show up once your bank sends some activity."}</div></div></div>`;
   box.querySelectorAll("[data-a]").forEach(b => b.onclick = () => acts[b.dataset.a]());
   box.scrollLeft = 0;
   $("insCount").textContent = n > 1 ? n : "";
@@ -5275,7 +5282,7 @@ $("insAll").onclick = openInsights;
 function openInsights() {
   const { items, acts } = insightItems();
   openModal("Insights", items.length ? `${items.length} things worth a look` : "", items.length ? items.map(x => `<div class="ins"><div class="ii ${x.cls}">${x.ic}</div><div class="it"><div class="t1">${esc(x.t1)}</div><div class="t2">${esc(x.t2 || "")}</div>${x.a ? `<div class="acts">${x.a}</div>` : ""}</div></div>`).join("")
-    : `<div class="mute">Nothing unusual in your recent spending.</div>`);
+    : `<div class="mute">${S.tx.length ? "Nothing unusual in your recent spending." : "Insights show up once your bank sends some activity."}</div>`);
   $("mBody").querySelectorAll("[data-a]").forEach(b => b.onclick = () => acts[b.dataset.a]());
 }
 /** What's worth a look right now: spending pace, budgets running hot, unusual charges, price increases, budget suggestions. */
@@ -5456,14 +5463,14 @@ function renderBudget() {
   const carry = m ? Object.fromEntries(S.budgets.map(b => [b.category, carryWith(b, m)])) : {}, carryAll = Object.values(carry).reduce((a, b) => a + b, 0);
   const monthlyB = Object.values(bud).reduce((a, b) => a + b, 0), totB = monthlyB * f + carryAll;
   $("budNote").textContent = m ? "" : `${rangeSub()} · budgets × ${f.toFixed(1)} months${S.budgets.some(b => b.rollover) ? " · rollover shows when you pick one month" : ""}`;
-  countTo($("bTot"), totB); countTo($("bSp"), allS); countTo($("bLeft"), totB - allS);
-  $("bLeft").className = "big " + (totB - allS < 0 ? "neg" : "pos");
+  countTo($("bTot"), totB); countTo($("bSp"), allS); countTo($("bLeft"), totB - allS, totB ? money : () => "–");
+  $("bLeft").className = "big" + (!totB ? "" : totB - allS < 0 ? " neg" : " pos");
   $("bTotSub").textContent = m ? `this month${Math.abs(carryAll) >= 1 ? ` · ${signed(carryAll)} carried` : ""}` : "for these dates";
   $("bSpSub").textContent = otherSpent > 0.5 ? `incl. ${money(otherSpent)} in Everything else` : " ";
   if (m && m === todayISO().slice(0, 7) && totB) {
     const daysLeft = Number(endOfMonth(m).slice(8)) - Number(todayISO().slice(8)) + 1;
     $("bLeftSub").textContent = totB - allS > 0 ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} to go` : "over budget";
-  } else $("bLeftSub").textContent = " ";
+  } else $("bLeftSub").textContent = totB ? " " : "no budgets yet";
   renderPlan();
   const row = (c, s, b, opts = {}) => {
     const cy = opts.carry || 0, avail = b + cy, pct = avail > 0 ? Math.min(100, Math.max(0, s / avail * 100)) : s > 0 ? 100 : 0, cls = b && s > avail ? "over" : b && s > avail * .85 ? "warn" : "", left = avail - s;
@@ -6087,7 +6094,7 @@ function invHoldRows(hs, total, limit) {
 }
 function renderInvest() {
   const accts = invAccts(), has = !!accts.length;
-  $("invEmpty").innerHTML = has ? "" : `<div class="note">No investment accounts yet. Use <b>Settings → Link a brokerage</b>.</div>`;
+  $("invEmpty").innerHTML = has ? "" : `<div class="note">No investment accounts yet. To add a 401(k), IRA or brokerage account, use <b>Settings → Link a brokerage</b>.</div>`;
   ["ivHero", "ivAcctCard", "ivHoldCard", "ivActCard"].forEach(id => $(id).hidden = !has);
   if (!has) return;
   if (!S.invHist && !S._invLoading) loadInvHistory();
@@ -6106,7 +6113,7 @@ function renderInvest() {
   // top holdings by share of everything invested
   const H = invHoldRows(S.holdings, total, S.invAllH ? 0 : 5);
   $("ivHold").innerHTML = H.n ? H.html + (H.n > 5 ? `<div class="ivmore"><a class="link" id="ivHoldT">${S.invAllH ? "Show fewer" : `See all ${H.n} holdings`}</a></div>` : "")
-    : `<div class="mute">No positions shared yet. Use <b>Settings → Link a brokerage</b> to include holdings.</div>`;
+    : `<div class="mute">No holdings yet. To see them here, use <b>Settings → Link a brokerage</b>.</div>`;
   if ($("ivHoldT")) $("ivHoldT").onclick = () => { S.invAllH = !S.invAllH; renderInvest(); };
   // phones show accounts or holdings, one at a time
   const list = S.invList || "accts";
@@ -6634,8 +6641,8 @@ async function renderManager() {
       if (await saveSetting("member_labels", next)) { toast("Renamed"); renderManager(); } });
   }
   const open = (inv.data || []).filter(i => !i.used_at && new Date(i.expires_at) > new Date());
-  const b = (m && m.banks) || null, left = b ? Math.max(0, 10 - b.ever) : null;
-  $("mgrInv").innerHTML = `${b ? `<div class="optrow" style="border-top:0"><div><div class="t">Bank connections</div><div class="d">${b.now} linked now across everyone. Plaid's free plan allows 10 ever made: ${b.ever} used, <b>${left} left</b>. Removing a bank doesn't give one back.</div></div></div>` : ""}
+  const b = (m && m.banks) || null;
+  $("mgrInv").innerHTML = `${b ? `<div class="optrow" style="border-top:0"><div><div class="t">Bank connections</div><div class="d">${b.now} linked now across everyone. Plaid charges a monthly fee for each bank while it stays linked.</div></div></div>` : ""}
     ${open.length ? open.map(i => `<div class="optrow"><div><div class="t">${esc(i.note || "Invite")}</div><div class="d">Open invite · expires ${fmtDay(i.expires_at)}</div></div>
       <div class="btns"><button class="mini" data-invcopy="${esc(i.code)}">Share</button><button class="mini" data-invdel="${esc(i.code)}">Cancel</button></div></div>`).join("") : `<div class="optrow"><div class="d">No open invites. Each invite works once, for 14 days.</div></div>`}
     <div class="btns" style="margin-top:12px"><button class="primary" id="invNew">Create invite link</button></div>
@@ -6651,7 +6658,7 @@ async function renderManager() {
     const { error } = await db.from("invites").delete().eq("code", x.dataset.invdel); if (error) return toast(error.message, true); toast("Invite cancelled"); renderManager(); });
 }
 async function shareInvite(code, note) {
-  const url = location.origin + location.pathname + "?invite=" + code, text = "Here's your invite to Headroom, the budget app I use. It works once:";
+  const url = location.origin + location.pathname + "?invite=" + code, text = "Here's your invite to Headroom, the budget app I use. The link works once, for 14 days:";
   $("invOut").innerHTML = `<div class="note" style="margin-top:12px;word-break:break-all"><b>${note ? esc(note) + "'s" : "Invite"} link</b><br>${esc(url)}</div>`;
   if (navigator.share) { try { await navigator.share({ title: "Headroom invite", text, url }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
   try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch (e) { toast("Copy the link above"); }
@@ -6802,7 +6809,7 @@ async function loadItems() {
       try { await fn({ action: "delete_history", item_id: b.dataset.id, confirm: "DELETE" }); await load(); await loadItems(); toast("History deleted"); }
       catch (e) { toast(e.message, true); }
     });
-  } catch (e) { $("itemList").innerHTML = `<div class="mute">Could not load connections: ${esc(e.message)}</div>`; }
+  } catch (e) { $("itemList").innerHTML = `<div class="mute">Couldn't load your banks. Check your connection and try again.</div>`; }
 }
 async function fn(body) {
   const { data: { session } } = await db.auth.getSession();
@@ -6824,7 +6831,7 @@ function openLink(token, receivedRedirectUri, itemId) {
         catch (e) { toast(e.message, true); }
         return;
       }
-      toast("Linking… pulling your data (can take a minute)");
+      toast("Linking… getting your accounts (this can take a minute)");
       try { await fn({ action: "exchange", public_token, institution_name: meta.institution?.name, institution_id: meta.institution?.institution_id,
           accounts: (meta.accounts || []).map(a => ({ mask: a.mask, type: a.type })) }); await load(); await loadItems(); toast("Linked"); }
       catch (e) { const d = e.data || {};
@@ -6919,7 +6926,7 @@ async function mfaOk() {
   const f = await db.auth.mfa.listFactors(); if (f.error) { toast(f.error.message, true); return false; }
   const t = (f.data.totp || []).find(x => x.status === "verified");
   if (!t) return mfaEnroll();
-  return codeSheet("Confirm it's you", "Two-step sign-in", `<p>Enter the code from your authenticator app for Headroom. Headroom asks once each time you sign in, before a bank connects.</p>`, t.id);
+  return codeSheet("Confirm it's you", "Two-step sign-in", `<p>Enter the code your authenticator app shows for Headroom. You'll be asked once per sign-in, before you connect or reconnect a bank.</p>`, t.id);
 }
 async function bankGate() { return (await consentOk()) && (await mfaOk()); }
 /** Settings > Sign-in & security: two-step sign-in status, with set up and turn off. */
@@ -7025,7 +7032,7 @@ async function legacySync() {
 }
 $("syncBtn").onclick = doSync; $("syncBtn2").onclick = doSync;
 $("resetBtn").onclick = async () => {
-  if (!await ask("This disconnects all banks and clears pulled transactions. Budgets and goals are kept. Continue?", { yes: "Disconnect all", danger: true })) return;
+  if (!await ask("This disconnects all your banks and clears the transactions they sent. Budgets and goals stay. Continue?", { yes: "Disconnect all", danger: true })) return;
   try { await fn({ action: "reset", confirm: "RESET" }); if (S.user) db.from("ai_packs").delete().eq("user_id", S.user.id).then(() => {}, () => {}); try { localStorage.removeItem("hr_pack_sig"); } catch (e) {} await load(); toast("Cleared. Now link each bank again."); startLink(false); } catch (e) { toast(e.message, true); }
 };
 
@@ -7093,7 +7100,7 @@ function csvRows(text, impPos) {
   const head = rows[0].map(h => h.trim().toLowerCase()), col = re => head.findIndex(h => re.test(h));
   const iDate = (() => { const d = head.findIndex(h => /transaction date/.test(h)); return d >= 0 ? d : col(/date/); })();
   const iDesc = col(/description|merchant|name|memo/), iDeb = col(/^debit|withdrawal/), iCre = col(/^credit|deposit/), iAmt = col(/^amount|transaction amount/), iType = col(/type/), iCat = col(/^category/);
-  if (iDate < 0 || iDesc < 0 || (iDeb < 0 && iAmt < 0)) throw new Error("Couldn't find Date / Description / Amount columns. Headers: " + rows[0].join(", "));
+  if (iDate < 0 || iDesc < 0 || (iDeb < 0 && iAmt < 0)) throw new Error("This file needs Date, Description and Amount columns. It has: " + rows[0].join(", "));
   return rows.slice(1).map(r => {
     let amt = null;
     if (iDeb >= 0 || iCre >= 0) { const d = num(r[iDeb]), c = num(r[iCre]); amt = d ? Math.abs(d) : c ? -Math.abs(c) : null; }
@@ -7215,7 +7222,7 @@ $("impBtn").onclick = async () => {
       else rows.push(...csvRows(await f.text(), $("impPos").checked).map(r => ({ ...r, acct, how: "csv" })));
     }
     const good = rows.filter(r => r.date && r.amt);
-    if (!good.length) { out.textContent = "I couldn't find any transactions in that file. If it's a scanned image rather than text, it can't be read; send me one and I'll adapt the reader."; return; }
+    if (!good.length) { out.textContent = "Couldn't find any transactions in that file. A scanned statement (a picture of the page) can't be read; try the CSV or PDF download from your bank's website."; return; }
     out.textContent = ""; good.sort((a, b) => a.date < b.date ? -1 : 1); showImportPreview(good, files.length);
   } catch (e) { out.textContent = e.message; }
 };
@@ -7314,12 +7321,21 @@ async function renderInstallHint() {
   if ($("alertsOn")) $("alertsOn").onclick = async () => { await turnOnPush(); renderInstallHint(); };
 }
 // ---------- Face ID (passkeys) ----------
+// the device's own name for passkey sign-in, so Android, Mac and Windows users don't read "Face ID"
+const BIO = (() => { const u = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) return "Face ID";
+  if (/Macintosh/.test(u)) return "Touch ID";
+  if (/Android/.test(u)) return "fingerprint";
+  if (/Windows/.test(u)) return "Windows Hello";
+  return "passkey"; })();
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+if (BIO !== "Face ID") document.querySelectorAll("[data-bio]").forEach(el => el.textContent = cap(el.textContent.replace(/Face ID/g, BIO)));
 const pkSupported = () => !!window.PublicKeyCredential && !!(db.auth.signInWithPasskey);
 const lockOn = () => !!store.get("hr_lock") && pkSupported();
 const pkErr = e => { const c = e && (e.code || e.error_code || ""), m = (e && e.message) || String(e);
-  if (/passkey_disabled/.test(c + m)) return "Face ID sign-in isn't switched on for this account yet.";
-  if (/credential_not_found/.test(c + m)) return "This device's Face ID isn't registered yet — sign in with your password, then set it up in Settings.";
-  if (/NotAllowed|cancel|abort/i.test(c + m)) return "Face ID was cancelled.";
+  if (/passkey_disabled/.test(c + m)) return `${cap(BIO)} sign-in isn't switched on for this account yet.`;
+  if (/credential_not_found/.test(c + m)) return `${cap(BIO)} sign-in isn't set up on this device yet. Sign in with your password, then set it up in Settings.`;
+  if (/NotAllowed|cancel|abort/i.test(c + m)) return "Sign-in was cancelled.";
   return m; };
 if (pkSupported()) { $("pkLogin").classList.remove("hidden"); $("pkOr").classList.remove("hidden"); }
 $("pkLogin").onclick = async () => {
@@ -7338,30 +7354,30 @@ $("lockPw").onclick = async () => { hideLock(); await signOut(); };
 /** After a password sign-in on a device without Face ID set up, offer it once. */
 function offerFaceId() {
   if (!pkSupported() || store.get("hr_pk_offered")) return; store.set("hr_pk_offered", true);
-  toast("Sign in with Face ID next time?", false, { label: "Set up", fn: setupFaceId });
+  toast(`Sign in with ${BIO} next time?`, false, { label: "Set up", fn: setupFaceId });
 }
 async function setupFaceId() {
-  try { const { error } = await db.auth.registerPasskey(); if (error) throw error; toast("Face ID is set up on this device ✓"); renderFaceId(); }
+  try { const { error } = await db.auth.registerPasskey(); if (error) throw error; toast(`${cap(BIO)} is set up on this device ✓`); renderFaceId(); }
   catch (e) { toast(pkErr(e), true); }
 }
 async function renderFaceId() {
   if (!$("pkStatus")) return;
   $("lockOpt").checked = !!store.get("hr_lock");
-  if (!pkSupported()) { $("pkStatus").textContent = "This browser doesn't support Face ID sign-in."; $("pkAdd").classList.add("hidden"); $("lockOpt").disabled = true; return; }
+  if (!pkSupported()) { $("pkStatus").textContent = `This browser doesn't support ${BIO} sign-in.`; $("pkAdd").classList.add("hidden"); $("lockOpt").disabled = true; return; }
   let list = [];
   try { const r = await db.auth.passkey.list(); if (r.error) throw r.error; list = r.data || []; }
   catch (e) { $("pkStatus").textContent = pkErr(e); $("pkList").innerHTML = ""; return; }
-  $("pkStatus").textContent = list.length ? `Set up on ${list.length} device${list.length === 1 ? "" : "s"}. Add this device if it isn't listed.` : "Not set up yet. Sign in with your face instead of typing a password.";
+  $("pkStatus").textContent = list.length ? `Set up on ${list.length} device${list.length === 1 ? "" : "s"}. Add this device if it isn't listed.` : `Not set up yet. Sign in with ${BIO} instead of typing a password.`;
   $("pkList").innerHTML = list.map(k => `<div class="rowline"><span>🔑 ${esc(k.friendly_name || "Passkey")} <span class="mute">· added ${esc(shortDate(k.created_at.slice(0, 10)))}${k.last_used_at ? `, last used ${esc(shortDate(k.last_used_at.slice(0, 10)))}` : ""}</span></span>
     <button class="mini ghost pkDel" data-id="${esc(k.id)}">Remove</button></div>`).join("");
   $("pkList").querySelectorAll(".pkDel").forEach(b => b.onclick = async () => {
-    if (!await ask("Remove this Face ID sign-in? You can add it again any time.", { yes: "Remove" })) return;
+    if (!await ask(`Remove this ${BIO} sign-in? You can add it again any time.`, { yes: "Remove" })) return;
     const { error } = await db.auth.passkey.delete({ passkeyId: b.dataset.id }); if (error) return toast(pkErr(error), true);
     renderFaceId(); toast("Removed");
   });
 }
 $("pkAdd").onclick = setupFaceId;
-$("lockOpt").onchange = () => { if ($("lockOpt").checked && !pkSupported()) { $("lockOpt").checked = false; return; } store.set("hr_lock", $("lockOpt").checked); toast($("lockOpt").checked ? "Headroom will ask for Face ID when you open it" : "App lock off"); };
+$("lockOpt").onchange = () => { if ($("lockOpt").checked && !pkSupported()) { $("lockOpt").checked = false; return; } store.set("hr_lock", $("lockOpt").checked); toast($("lockOpt").checked ? `Headroom will ask for ${BIO} when you open it` : "App lock off"); };
 boot();
 </script>
 </body>
