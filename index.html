@@ -1333,6 +1333,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
       <div class="chartbox ivchart"><canvas id="cInv"></canvas></div>
       <div class="ivfoot"><div class="seg" id="ivRange"><button data-r="1m">1M</button><button data-r="3m">3M</button><button data-r="1y">1Y</button><button data-r="all">All</button></div><span class="ivkey" id="ivKey"></span></div>
       <div class="ivgrid" id="ivGrid"></div>
+      <p class="mute ivsrc" id="ivLag"></p>
     </div>
     <div class="two">
       <div class="card" id="ivAcctCard" hidden><div class="seg ivsw"><button data-l="accts">Accounts</button><button data-l="hold">Holdings</button></div><h2>Accounts</h2><div id="ivAccts"></div></div>
@@ -6046,6 +6047,25 @@ function invData() {
   for (let x = dnum(start); x <= dnum(today); x++) { const d = dstr(x); days.push(d); vals.push(ser.reduce((t, s) => t + valOn(s, d), 0)); }
   return S._invD = { key, ser, days, vals, start, joins: invJoins(ser, start) };
 }
+/** A brokerage whose activity is behind: its balance and its positions disagree (a contribution or year-end payout not
+ *  reported yet), or a regular contribution is overdue. Values follow the balance; `gap` is the part it hasn't explained. */
+function invLag(a) {
+  const id = a.account_id, bal = Number(a.current_balance || 0), hs = S.holdings.filter(h => h.account_id === id);
+  const held = hs.reduce((t, h) => t + Number(h.value || 0), 0);
+  const gap = hs.length && Math.abs(bal - held) >= Math.max(25, Math.abs(bal) * 0.01) ? Math.round((bal - held) * 100) / 100 : 0;
+  const cs = [...new Set((S.invtx || []).filter(t => t.account_id === id && /contribution/i.test(t.subtype || "") && Math.abs(Number(t.amount || 0)) >= 0.01).map(t => t.date))].sort().slice(-7);
+  let late = false;
+  if (cs.length >= 4) { const g = cs.slice(1).map((d, i) => dnum(d) - dnum(cs[i])).sort((x, y) => x - y)[(cs.length - 1) >> 1];
+    late = g >= 6 && g <= 35 && dnum(todayISO()) - dnum(cs[cs.length - 1]) > g + 4; }
+  return gap || late ? { a, gap, late, lastIn: cs[cs.length - 1] || null, inst: ((S.inst || {})[a.item_id] || invName(a)).replace(/ Online$/, "") } : null;
+}
+/** One short line for accounts whose activity is behind, or "". */
+function invLagNote(ls) {
+  if (!ls.length) return "";
+  const gap = ls.reduce((t, l) => t + l.gap, 0), who = ls.length === 1 ? `${ls[0].inst}'s` : `${ls.length} accounts'`;
+  if (Math.abs(gap) >= 1) return `${who} latest activity hasn't come through yet, so ${money(Math.abs(gap))} of the balance isn't counted as market or money in.`;
+  return `${who} latest activity hasn't come through yet${ls.length === 1 && ls[0].lastIn ? `; the last contribution it shows is ${shortDate(ls[0].lastIn)}` : ""}.`;
+}
 /** Money that came in from outside, dividends and fees after `from`, plus a "money in" line for the chart. */
 function invFlows(ser, from, days) {
   let put = 0, div = 0, fee = 0, known = true, any = false; const byDay = {};
@@ -6165,18 +6185,20 @@ function drawInvPanel(o) {
       scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 5, maxRotation: 0 } }, y: { ticks: { callback: moneyTick, maxTicksLimit: 4 } } } } });
   $(ids.key).innerHTML = showIn ? `<span class="ivdash"></span>money in` : "";
   // where the change came from
-  const change = last - first - jAll, market = change - F.put - F.div + F.fee;
+  const lags = ser.map(s => invLag(s.a)).filter(Boolean), gap = lags.reduce((t, l) => t + l.gap, 0), lagNote = invLagNote(lags);
+  const change = last - first - jAll, market = change - F.put - F.div + F.fee - (days.length > 1 ? gap : 0);
   const tile = (l, v, cls) => `<div><span class="mute">${l}</span><b class="${cls || ""}">${v}</b></div>`;
   $(ids.grid).innerHTML = days.length < 2 ? "" : F.known
     ? tile(F.put < 0 ? "You took out" : "You put in", money(Math.abs(F.put))) + tile("Market " + (market >= 0 ? "added" : "took"), (market >= 0 ? "+" : "−") + money(Math.abs(market)), market >= 0 ? "pos" : "neg")
       + tile("Dividends", money(F.div)) + tile("Fees", F.fee ? "−" + money(F.fee) : "$0")
     : tile("Change", (change >= 0 ? "+" : "−") + money(Math.abs(change)), change >= 0 ? "pos" : "neg");
-  return { from, F };
+  if (ids.lag) $(ids.lag).textContent = lagNote;
+  return { from, F, lagNote };
 }
 function drawInvChart() {
   if (!invAccts().length) return;
   const D = invData();
-  drawInvPanel({ days: D.days, vals: D.vals, start: D.start, ser: D.ser, joins: D.joins, range: S.invRange, ids: { range: "ivRange", val: "ivVal", ch: "ivCh", canvas: "cInv", key: "ivKey", grid: "ivGrid", hook: "invHead" } });
+  drawInvPanel({ days: D.days, vals: D.vals, start: D.start, ser: D.ser, joins: D.joins, range: S.invRange, ids: { range: "ivRange", val: "ivVal", ch: "ivCh", canvas: "cInv", key: "ivKey", grid: "ivGrid", hook: "invHead", lag: "ivLag" } });
 }
 document.querySelectorAll("#ivRange [data-r]").forEach(b => b.onclick = () => { if (b.disabled) return; S.invRange = b.dataset.r; store.set("hr_inv_range", S.invRange); renderInvest(); });
 
@@ -6198,8 +6220,8 @@ function openInvAcct(id) {
   bindAcctSet(a, invName);
   const draw = () => {
     const s = invSeries(a), ser = [{ a, ...s }];
-    drawInvPanel({ days: s.days, vals: s.vals, start: s.start, ser, range: S.invAR, ids: { range: "iaRange", val: "iaVal", ch: "iaCh", canvas: "cInvA", key: "iaKey", grid: "iaGrid", hook: "iaHead" } });
-    const h = s.h, bits = [];
+    const P = drawInvPanel({ days: s.days, vals: s.vals, start: s.start, ser, range: S.invAR, ids: { range: "iaRange", val: "iaVal", ch: "iaCh", canvas: "cInvA", key: "iaKey", grid: "iaGrid", hook: "iaHead" } });
+    const h = s.h, bits = P.lagNote ? [esc(P.lagNote)] : [];
     if (h && h.rebuilt && s.recFrom && h.start < s.recFrom) bits.push(`Values before ${shortDate(s.recFrom)} are estimated from your ${h.method === "contributions" ? "contributions" : "trades"} and daily prices.`);
     if (h && h.rebuilt && !h.opened) bits.push(`${esc(inst)} shares activity back to ${shortDate(h.start)}${s.manualFrom ? "; earlier values are ones you added" : ""}.`);
     if (!h || !h.rebuilt) bits.push(s.days.length > 1 ? "Recorded each day since " + shortDate(s.start) + "." : "History builds from today.");
