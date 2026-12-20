@@ -102,7 +102,11 @@ tr.tap:hover td{background:var(--card2)}td.tap{color:var(--accent-d)}td.tap:hove
 .mcard{min-width:150px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;flex:0 0 auto;scroll-snap-align:center;box-shadow:var(--shadow);transition:border-color .2s,transform .2s var(--ease)}
 .mcard:hover{transform:translateY(-2px)}.mcard.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .mcard .mn{font-weight:600;margin-bottom:6px;font-size:14px}.mcard .ln{display:flex;justify-content:space-between;font-size:13px}.mcard .net{margin-top:6px;font-weight:700}
-#lastSync.upd::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-left:6px;vertical-align:middle;opacity:.55;animation:pulse 1s infinite alternate}
+/* last sync: a dot that says how current the numbers are (teal = current, amber = a scheduled sync looks missed, pulsing = syncing) */
+#lastSync{font-variant-numeric:tabular-nums}
+#lastSync:not(:empty)::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px}
+#lastSync.old{color:var(--warn)!important}#lastSync.old::before{background:var(--warn)}
+#lastSync.upd::before{animation:pulse 1s infinite alternate}
 html.calm .mini-bars i{animation:none}
 .mini-bars{display:flex;gap:4px;align-items:flex-end;height:34px;margin-top:8px}.mini-bars i{display:block;width:12px;flex:0 0 12px;border-radius:3px;transform-origin:bottom;animation:grow .7s var(--ease)}
 @keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
@@ -632,6 +636,9 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
   /* header: page name instead of the logo; no date picker where dates don't apply */
   #pTitle{font-size:20px;font-weight:700;color:#fff;letter-spacing:-.01em;white-space:nowrap}
   .titled .brand .logo{display:none}.titled #pTitle{display:block}
+  #app:not(.titled) .brand{container-type:inline-size}
+  @container (max-width:132px){#lastSync .sw{display:none}}
+  #app:not(.titled) #lastSync{display:block;height:17px;margin-top:1px;font-size:13px;line-height:17px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .norange .rangebar{display:none}.norange .top .btns{margin-left:auto}
   /* Home: the swipe cards already carry these numbers */
   #p-overview>.strip,#p-overview>.grid,#p-overview .card:has(#recurring){display:none}
@@ -961,7 +968,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   .dsk .brand .logo{display:none}
   .dsk #pTitle{display:block;font-size:28px;font-weight:700;letter-spacing:-.03em;color:var(--text);white-space:nowrap}
   .dsk #app:not(.titled) #pTitle::before{content:"Home"}
-  .dsk #lastSync{white-space:nowrap}
+  .dsk #lastSync{white-space:nowrap;font-size:13.5px;font-weight:500}
   .dsk .norange .rangebar{display:none}.dsk .norange .top .btns{margin-left:auto}
   .dsk #outBtn{display:none}
   /* cards: the phone's rounder corners; nothing lifts or moves under the mouse */
@@ -2026,10 +2033,8 @@ async function load() {
   S.months = [...new Set([...S.tx.map(t => t.date.slice(0, 7)), todayISO().slice(0, 7)])].sort().reverse();
   if (!S.range) { const saved = store.get("hr_range"); S.range = saved && saved.from ? saved : presetRange(saved && saved.preset); }
   else if (S.range.preset === "all") S.range = presetRange("all");
-  const last = S.accts.map(a => a.updated_at).filter(Boolean).sort().pop();
-  $("lastSync").textContent = last ? "Synced " + timeAgo(last) : ""; $("lastSync").classList.remove("upd");
   const wasPainted = S.painted && !S.loaded;
-  S.loaded = true;
+  S.loaded = true; showSync();
   renderBankAlert();   // again now that the saved settings are in: which banners were already seen, and banks that work again
   // pick up an answer that was being written while the app was closed (before drawing, so a drawing hiccup can't stop it)
   if (!S._aiLoaded) { S._aiLoaded = true; loadAi(); setAskCue(); if (S.chat.job) followJob(); startHistory(); }
@@ -2057,9 +2062,7 @@ async function paintCache(user) {
     S.invVals = d.iv || []; S.tags = d.tags || []; S.manual = d.manual || []; S.manualVals = d.mv || []; S.inst = d.inst || {}; S.items = d.items || {}; S.isAdmin = d.adm === true;
     S.months = [...new Set([...S.tx.map(t => t.date.slice(0, 7)), todayISO().slice(0, 7)])].sort().reverse();
     if (!S.range) { const saved = store.get("hr_range"); S.range = saved && saved.from ? saved : presetRange(saved && saved.preset); }
-    const last = S.accts.map(a => a.updated_at).filter(Boolean).sort().pop();
-    $("lastSync").textContent = last ? "Synced " + timeAgo(last) : ""; $("lastSync").classList.add("upd");
-    S.painted = true; S._cacheJson = rec.json;
+    S.painted = true; S._cacheJson = rec.json; showSync();
     renderAll(); renderBankAlert(); moveInk(); fabs();
     return true;
   } catch (e) { console.warn("saved data", e); return S.painted === true; }
@@ -2148,6 +2151,20 @@ function renderRcQuiet() {
   if (document.hidden) { away = Date.now(); return; }
   if (away && Date.now() - away > 30 * 60e3) setTimeout(() => rcTuck([...S._rcShow]), 600);
   away = 0; }); }
+/** "Synced 12 min ago" under the logo. Kept current every 30 s and when the app comes back; amber once the newest
+ *  bank update is over 13 h old (the scheduled syncs run about 12 h apart); "Syncing…" while a sync is going. */
+function showSync() {
+  const el = $("lastSync"); if (!el) return;
+  const last = (S.accts || []).map(a => a.updated_at).filter(Boolean).sort().pop(), busy = $("syncBtn").classList.contains("spin");
+  const txt = busy ? "Syncing…" : last ? "Synced " + timeAgo(last) : "";
+  // "Synced " sits in its own span so a narrow phone header can drop it and keep "12 min ago"
+  if (el.textContent !== txt) el.innerHTML = busy || !last ? txt : '<span class="sw">Synced </span>' + timeAgo(last);
+  el.classList.toggle("old", !busy && !!last && Date.now() - Date.parse(last) > 13 * 3600e3);
+  el.classList.toggle("upd", busy || (!!S.painted && !S.loaded));
+  el.title = last ? "Last synced " + new Date(last).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+}
+setInterval(() => { if (!document.hidden) showSync(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) showSync(); });
 function timeAgo(iso) { const s = (Date.now() - Date.parse(iso)) / 1000; if (s < 90) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago"; if (s < 86400) return Math.round(s / 3600) + " h ago"; return Math.round(s / 86400) + " d ago"; }
 async function saveSetting(key, value) {
   const { error } = await db.from("app_settings").upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" });
@@ -6987,7 +7004,7 @@ $("linkBtn").onclick = () => startLink(false);
 $("linkInvBtn").onclick = () => startLink(true);
 /** The sync button. The server runs the whole sync (asks the banks for new activity, collects it, and looks again about
  *  40 seconds later), so closing the app partway doesn't stop it. The app follows along and reloads as new data lands. */
-function syncSpin(on) { $("syncBtn").classList.toggle("spin", on); $("syncBtn2").disabled = on; }
+function syncSpin(on) { $("syncBtn").classList.toggle("spin", on); $("syncBtn2").disabled = on; showSync(); }
 let bankSyncT = 0;
 async function doSync() {
   if ($("syncBtn").classList.contains("spin")) return;
@@ -7036,8 +7053,7 @@ async function followSync() {
 }
 /** The older sync, run by the app itself: only used if the server hasn't been updated for sync_now yet. */
 async function legacySync() {
-  const b = $("syncBtn");
-  b.classList.add("spin"); $("syncBtn2").disabled = true; toast("Syncing with your banks…");
+  syncSpin(true); toast("Syncing with your banks…");
   // 1) ask every bank connection to pull fresh activity from the bank now (Plaid otherwise checks on its own schedule,
   //    sometimes only once a day), 2) collect whatever Plaid already has, 3) about 40 seconds later collect again.
   try { await fn({ action: "refresh" }).catch(() => null);
@@ -7047,10 +7063,10 @@ async function legacySync() {
     else if (notes.length) toast("Synced, with issues: " + notes[0], true); else toast("Asked your banks for new activity; checking again in a moment…");
     setTimeout(async () => { try { const r2 = await fn({ action: "sync" }), n = (r2.synced || []).reduce((s, x) => s + (x.added || 0), 0);
       if (n) await load(); toast(n ? `${n} new transaction${n > 1 ? "s" : ""} ✓` : "Up to date ✓"); } catch (e) { /* the scheduled syncs will catch up */ }
-      b.classList.remove("spin"); $("syncBtn2").disabled = false; }, 40000);
+      syncSpin(false); }, 40000);
     return;
   } catch (e) { toast(e.message, true); }
-  b.classList.remove("spin"); $("syncBtn2").disabled = false;
+  syncSpin(false);
 }
 $("syncBtn").onclick = doSync; $("syncBtn2").onclick = doSync;
 $("resetBtn").onclick = async () => {
