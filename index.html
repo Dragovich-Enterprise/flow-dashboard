@@ -129,7 +129,7 @@ html.calm .mini-bars i{animation:none}
 .rcline .rct span{font-size:12.5px;color:var(--mute)}
 .rcline .mini{flex:0 0 auto}
 .acsum .rcline{margin:2px 16px 8px}
-.hsn b .rcd{width:7px;height:7px;margin-left:7px;vertical-align:2px}
+.hsr .hsn b .rcd{display:inline-block;width:7px;height:7px;margin-left:7px;vertical-align:2px}
 .acrow .rcwarn{color:var(--warn)}
 .rowline{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .rowline:first-child{border-top:0}.rowline.tap:hover{color:var(--accent-d)}
@@ -559,31 +559,25 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
 .sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.8),transparent);animation:shim 1.2s infinite}
 @keyframes shim{to{transform:translateX(100%)}}
 .empty{text-align:center;color:var(--mute);padding:28px 10px}
-/* Home: goals & investing at a glance, each part opens its own page */
-.gicard{padding:0!important;overflow:hidden}
-.gicard .gih{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 4px}
-.gicard .gih b{font-size:12px;letter-spacing:.08em;color:var(--mute);font-weight:600}
-.gicols{display:grid;grid-template-columns:1fr}
-.gisec{padding:4px 0 2px}
+/* Home: goals, and investments, each on its own row and sheet; both open their own page */
+.gicard{padding:4px 0 2px!important;overflow:hidden}
 .girow{display:block;padding:11px 16px;cursor:pointer;border-top:1px solid var(--line)}
-.gisec>.girow:first-child{border-top:0}
+.gicard>.girow:first-child{border-top:0}
 .girow .g1{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:15px}
 .girow .g1 span:first-child{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .girow .g1 span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13.5px;color:var(--mute)}
 .girow .bar{height:6px;margin-top:7px}
-.giinv{display:flex;align-items:center;gap:12px}
-.giinv .ic{width:34px;height:34px;border-radius:10px;background:var(--soft);display:grid;place-items:center;color:var(--brand);flex:0 0 auto}.giinv .ic svg{width:19px;height:19px}
-.giinv .gt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.giinv .gt b{font-size:15px;font-weight:500}.giinv .gt .mute{font-size:12.5px}
-.giinv .gv{font-weight:600;font-size:16px;font-variant-numeric:tabular-nums}
-.giinv .spark{width:56px;height:22px;flex:0 0 56px}
+.giinv{display:block;padding:0 16px;cursor:pointer}
+.giinv .gv{display:block;font-weight:700;font-size:30px;line-height:1.15;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.giinv .gisub{display:block;font-size:13.5px;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums}
+.giinv .spark{display:block;width:100%;height:72px;margin:16px 0 8px}.giinv .spark polyline{vector-effect:non-scaling-stroke;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .gimore{display:flex;justify-content:flex-end;padding:6px 16px 10px;font-size:13.5px;font-weight:600;color:var(--accent-d);cursor:pointer;background:none;border:0;width:100%}
 .giempty{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
-.gisec>.giempty:first-child{border-top:0}
+.gicard>.giempty:first-child{border-top:0}
 .giempty .em{font-size:22px;flex:0 0 auto}
 .giempty .gt{flex:1;min-width:0}.giempty .gt b{font-size:15px;font-weight:600;display:block}.giempty .gt .mute{font-size:13px;line-height:1.35;margin-top:2px}
 .giempty .gb{display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex:0 0 auto}
 .giempty .gx{background:none;border:0;padding:2px 0;font-size:12.5px;color:var(--mute)}
-@media (min-width:761px){.gicols{grid-template-columns:1fr 1fr}.gicols>.gisec+.gisec{border-left:1px solid var(--line)}}
 @media (max-width:760px){.gicard{border-radius:18px}}
 @media (max-width:760px){
   .wrap{padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(96px + var(--safe-b))}
@@ -889,8 +883,8 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   .layer .box,#sheet .box{border-radius:24px 24px 0 0;animation:up .46s var(--spring)}
   .layer.closing .box{animation:down .24s cubic-bezier(.4,0,1,1) both}
 }
-/* ---------- calm Home (Dec 12): on the phone, lists fold into one card of rows; a tap opens the full card. Order: Accounts, Saved, Coming up, Insights, Goals ---------- */
-.acsum .ah b,.savh b,.gih b{text-transform:uppercase}
+/* ---------- calm Home (Dec 12): on the phone, lists fold into one card of rows; a tap opens the full card. Order: Accounts, Saved, Coming up, Insights, Goals, Investments ---------- */
+.acsum .ah b,.savh b{text-transform:uppercase}
 .homesum{display:none}
 .upi{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--line2);margin:0 8px 1px 2px;vertical-align:middle}.upi.pay{background:var(--accent)}
 .isc .ii svg{width:16px;height:16px;display:block}
@@ -902,7 +896,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   #mobTop{display:contents}
   #installHint{order:1}#coverage{order:2}#welcome{order:3}#recapCard{order:4}#leftCard{order:5}
   #swipe{order:10}#swipeDots{order:11}#homeSum{order:20}#p-overview>.fcrow{order:30}#aiCard{order:70}#homeSetup{order:80}#homeSetup.first{order:3}#histCard{order:81}
-  #p-overview #acSum,#p-overview #insWrap,#p-overview #upCard,#p-overview #savCard,#p-overview #giCard{display:none!important}
+  #p-overview #acSum,#p-overview #insWrap,#p-overview #upCard,#p-overview #savCard,#p-overview #goalCard,#p-overview #invCard{display:none!important}
   /* the summary card */
   .homesum{display:block;padding:0!important;overflow:hidden}
   .homesum:empty{display:none}
@@ -918,11 +912,12 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   /* a card opened from a row, inside the sheet */
   #homeSlot>*{display:block;margin:0}
   #homeSlot .card{border:0;box-shadow:none;background:none;padding:0!important;border-radius:0}
-  #homeSlot .acsum .ah{padding:0 0 4px;justify-content:flex-end}#homeSlot .acsum .ah b,#homeSlot .gih,#homeSlot .insh{display:none}
+  #homeSlot .acsum .ah{padding:0 0 4px;justify-content:flex-end}#homeSlot .acsum .ah b,#homeSlot .insh{display:none}
   #homeSlot .acsum .arow{padding-left:0;padding-right:0}#homeSlot .acsum .afoot{padding-left:0;padding-right:0}
+  #homeSlot .girow,#homeSlot .giinv,#homeSlot .giempty,#homeSlot .gimore{padding-left:0;padding-right:0}
   #homeSlot .insrow{flex-direction:column;overflow:visible;gap:10px;padding:0;margin:0}#homeSlot .isc{flex:0 0 auto}
   /* quieter looks: one header style, flat tiles, color only where something needs a look */
-  #p-overview h2,.savh b,.gih b,.acsum .ah b{font-size:15px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}
+  #p-overview h2,.savh b,.acsum .ah b{font-size:15px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}
   #p-overview h2{margin-bottom:10px}
   .leftcard .lt>.mute:first-child{font-size:15px;font-weight:600;color:var(--text)}
   .dtiles{gap:0}
@@ -982,7 +977,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   .dsk #p-overview>.two:not(.fcrow){order:10}.dsk #homeSum{order:20}.dsk #p-overview>.fcrow{order:30}
   .dsk #aiCard{order:70}.dsk #homeSetup{order:80}.dsk #homeSetup.first{order:3}.dsk #histCard{order:81}
   .dsk #p-overview>.strip,.dsk #p-overview>.grid,.dsk #p-overview>.fcrow>.card:not(#fcCard),
-  .dsk #p-overview #acSum,.dsk #p-overview #insWrap,.dsk #p-overview #upCard,.dsk #p-overview #savCard,.dsk #p-overview #giCard{display:none!important}
+  .dsk #p-overview #acSum,.dsk #p-overview #insWrap,.dsk #p-overview #upCard,.dsk #p-overview #savCard,.dsk #p-overview #goalCard,.dsk #p-overview #invCard{display:none!important}
   .dsk #p-overview>.fcrow{grid-template-columns:minmax(0,1fr)}
   .dsk .fcrow:has(>#fcCard[hidden]){display:none}
   .dsk #p-overview .two:not(:has(.card)){display:none}
@@ -1016,7 +1011,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   .dsk .hero .st i{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;border:1.5px solid currentColor}
   .dsk .hero .st.ok i{color:var(--mute)}.dsk .hero .st.bad i{color:var(--bad)}
   /* quieter looks, as on the phone: one header style, flat tiles */
-  .dsk #p-overview h2,.dsk .savh b,.dsk .gih b,.dsk .acsum .ah b{font-size:15px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}
+  .dsk #p-overview h2,.dsk .savh b,.dsk .acsum .ah b{font-size:15px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}
   .dsk #p-overview>.two h2{font-size:13px;color:var(--mute);font-weight:500}
   .dsk .leftcard .lt>.mute:first-child{font-size:15px;font-weight:600;color:var(--text)}
   .dsk .dtiles{gap:0}
@@ -1039,7 +1034,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   .dsk #modal .box:has(#homeSlot){max-width:560px}
   .dsk #homeSlot>*{display:block;margin:0}
   .dsk #homeSlot .card{border:0;box-shadow:none;background:none;padding:0!important;border-radius:0}
-  .dsk #homeSlot .acsum .ah{padding:0 0 4px;justify-content:flex-end}.dsk #homeSlot .acsum .ah b,.dsk #homeSlot .gih,.dsk #homeSlot .insh{display:none}
+  .dsk #homeSlot .acsum .ah{padding:0 0 4px;justify-content:flex-end}.dsk #homeSlot .acsum .ah b,.dsk #homeSlot .insh{display:none}
   .dsk #homeSlot .insrow{flex-direction:column;overflow:visible;gap:10px;padding:0;margin:0}.dsk #homeSlot .isc{flex:0 0 auto}
   .dsk #homeSlot .upcard .uptabs{display:flex;width:100%;margin-bottom:12px}.dsk #homeSlot .upcard .uptabs button{flex:1;padding:8px 6px;font-size:13.5px}
   .dsk #homeSlot .upanes{display:block}.dsk #homeSlot .upane{display:none}.dsk #homeSlot .upane.on{display:block}.dsk #homeSlot .upane>h2{display:none}
@@ -1068,7 +1063,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   .dsk .asub div:first-child{border-top:0}.dsk .asub span:first-child{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .dsk .afoot{display:flex;justify-content:center;align-items:center;gap:6px;padding:12px;font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
   .dsk .afoot button{background:none;border:0;padding:0;color:var(--text);font-weight:600;text-decoration:underline;font-size:13px}
-  .dsk #homeSlot .acsum .arow,.dsk #homeSlot .acsum .afoot{padding-left:0;padding-right:0}
+  .dsk #homeSlot .acsum .arow,.dsk #homeSlot .acsum .afoot,.dsk #homeSlot .girow,.dsk #homeSlot .giinv,.dsk #homeSlot .giempty,.dsk #homeSlot .gimore{padding-left:0;padding-right:0}
 
   /* ----- the other screens: what the phone tucks away stays tucked away ----- */
   /* stat cards on Budget, Recurring, Accounts: one strip */
@@ -1198,7 +1193,8 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
     <div class="card homesum" id="homeSum"></div>
     <div class="inswrap" id="insWrap"><div class="insh"><h2>Insights <span class="inscount" id="insCount"></span></h2><button class="insall" id="insAll" hidden>See all</button></div><div class="insrow" id="insights"></div></div>
     <div class="card savcard" id="savCard" hidden></div>
-    <div class="card gicard" id="giCard" hidden></div>
+    <div class="card gicard" id="goalCard" hidden></div>
+    <div class="card gicard" id="invCard" hidden></div>
     <div class="card aicard" id="aiCard"></div>
     <div class="strip" id="strip"></div>
     <div class="grid">
@@ -1863,6 +1859,7 @@ function go(t) {
     $("mBody").querySelectorAll("[data-go]").forEach(b => b.onclick = () => { closeModal(); b.dataset.go === "ask" ? openChat() : b.dataset.go === "__hide" ? setHide(!S.hide) : go(b.dataset.go); }); return; }
   if (t === "manager" && !S.isAdmin) t = "settings"; // the page is owner-only; the server refuses anyone else too
   S.tab = t;
+  if (S._homeCard) closeModal(); // a link inside a Home sheet leads to a page, so the sheet slides away with it
   $("pTitle").textContent = TITLES[t] || "";
   $("app").classList.toggle("titled", !!TITLES[t]);
   $("app").classList.toggle("norange", NO_RANGE.includes(t));
@@ -5268,7 +5265,7 @@ function openIncome() {
 }
 
 // ---------- Home summary card (phone): one row per list; a tap opens that card in a sheet ----------
-const HOME_SHEETS = { acSum: "Accounts", savCard: "Saved", upCard: "Coming up", insWrap: "Insights", giCard: "Goals & investing" };
+const HOME_SHEETS = { acSum: "Accounts", savCard: "Saved", upCard: "Coming up", insWrap: "Insights", goalCard: "Goals", invCard: "Investments" };
 function renderHomeSum() {
   const el = $("homeSum"); if (!el) return;
   const tx = (sel, root = document) => { const e = root.querySelector(sel); return e ? e.textContent.replace(/\s+/g, " ").trim() : ""; };
@@ -5281,8 +5278,9 @@ function renderHomeSum() {
   const ins = [...$("insights").querySelectorAll(".isc:not(.ok)")];
   if ($("insights").children.length) { const top = $("insights").querySelector(".isc.bad .t1") || $("insights").querySelector(".isc .t1");
     out.push(row("insWrap", "Insights", ins.length ? (top ? top.textContent : "") : S.tx.length ? "All clear" : "Nothing to flag yet", ins.length ? String(ins.length) : "")); }
-  if (!$("giCard").hidden && $("giCard").innerHTML) { const g = [...$("giCard").querySelectorAll('.girow[data-gt="goals"] .g1 span')].slice(0, 2).map(e => e.textContent.trim()), inv = tx(".giinv .gv", $("giCard"));
-    out.push(row("giCard", "Goals & investing", g.length ? g.join(" · ") : inv ? "Investments" : "Set a goal or link investments", g.length ? "" : inv)); }
+  if (!$("goalCard").hidden && $("goalCard").innerHTML) { const g = [...$("goalCard").querySelectorAll(".g1 span")].slice(0, 2).map(e => e.textContent.trim());
+    out.push(row("goalCard", "Goals", g.length ? g.join(" · ") : "Set a goal", "")); }
+  if (!$("invCard").hidden && $("invCard").innerHTML) out.push(row("invCard", "Investments", tx(".gisub", $("invCard")) || "Link a brokerage or 401(k)", tx(".gv", $("invCard"))));
   const html = out.join("").replace("Accounts\u0000", 'Accounts<span class="rcd" title="A bank needs a fresh sign-in"></span>');
   if (el.dataset.h === html) return;
   el.dataset.h = html; el.innerHTML = html;
@@ -5298,7 +5296,7 @@ function openHomeCard(id) {
 /** Puts a card opened from the summary back where it lives on Home. */
 function homeCardBack() { const h = S._homeCard; if (!h) return; S._homeCard = null; if (h.ph.parentNode) h.ph.replaceWith(h.el); }
 { let q = 0; const mo = new MutationObserver(() => { if (!q) { q = 1; requestAnimationFrame(() => { q = 0; renderHomeSum(); }); } });
-  ["acSum", "savCard", "upSum", "insights", "giCard"].forEach(id => $(id) && mo.observe($(id), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] })); }
+  ["acSum", "savCard", "upSum", "insights", "goalCard", "invCard"].forEach(id => $(id) && mo.observe($(id), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] })); }
 /** Plain line icon for an insight, in place of its emoji. */
 function insIcon(e) {
   const p = /⏱|⌛|⏳/.test(e) ? '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>' : /🚨|⚠|❗|🛑/.test(e) ? '<path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01"/>'
@@ -6611,14 +6609,12 @@ function openSavSetup() {
   };
 }
 
-// ---------- Home: goals & investing at a glance ----------
-/** Two short sections on Home so Goals and Investments aren't only reachable from More: the closest goals with their
- *  progress, and the invested total with its month. Empty parts become a one-line prompt that can be put away. */
+// ---------- Home: goals, and investments, at a glance ----------
+/** Two rows on Home so Goals and Investments aren't only reachable from More, each with its own sheet: the closest goals
+ *  with their progress, and the invested total with its month. An empty one becomes a prompt that can be put away. */
 function renderGI() {
-  const el = $("giCard"); if (!el) return;
+  const gEl = $("goalCard"), iEl = $("invCard"); if (!gEl || !iEl) return;
   const hide = store.get("hr_gi_hide") || {}, goals = S.goals || [], inv = invAccts();
-  const showG = goals.length || !hide.goals, showI = inv.length || !hide.inv;
-  el.hidden = !showG && !showI; if (el.hidden) return;
   const empty = (k, em, t, sub, btn) => `<div class="giempty"><span class="em">${em}</span><div class="gt"><b>${t}</b><div class="mute">${sub}</div></div>
     <div class="gb"><button class="mini primary" data-gi="${k}">${btn}</button><button class="gx" data-gx="${k}">Not now</button></div></div>`;
   let gHTML = "";
@@ -6629,22 +6625,24 @@ function renderGI() {
     gHTML = rows.map(r => `<div class="girow" data-gt="goals"><div class="g1"><span>${esc(r.g.name || "Untitled goal")}</span><span>${money(r.sv)}${r.tg ? " of " + money(r.tg) : ""}${r.pct >= 100 ? " ✓" : ""}</span></div>
       <div class="bar"><i data-w="${r.pct.toFixed(1)}"></i></div></div>`).join("")
       + `<button class="gimore" data-gt="goals">${goals.length > 3 ? `See all ${goals.length} goals` : "Open Goals"} ›</button>`;
-  } else if (showG) gHTML = empty("goals", "🎯", "Saving for something?", "Set a goal and Headroom fits it into your monthly number.", "Add a goal");
+  } else if (!hide.goals) gHTML = empty("goals", "🎯", "Saving for something?", "Set a goal and Headroom fits it into your monthly number.", "Add a goal");
   let iHTML = "";
   if (inv.length) {
-    const total = inv.reduce((s, a) => s + Number(a.current_balance || 0), 0), D = invData(), n = D.vals.length;
-    const i0 = Math.max(0, n - 31), ch = n > 1 ? D.vals[n - 1] - D.vals[i0] - joinSum(D.joins, D.days[i0], D.days[n - 1]) : 0, days = n - 1 - i0;
+    const total = inv.reduce((s, a) => s + Number(a.current_balance || 0), 0), D = invData(), n = D.vals.length, last = D.days[n - 1];
+    // an account that joined partway isn't growth: count it from the start of the line too, so the line moves by the same amount as the change
+    const i0 = Math.max(0, n - 31), line = D.vals.slice(i0).map((v, i) => v + joinSum(D.joins, D.days[i0 + i], last)), ch = n > 1 ? line[line.length - 1] - line[0] : 0, days = n - 1 - i0;
     const sub = days >= 7 ? `<span class="${ch < 0 ? "neg" : "pos"}">${ch < 0 ? "−" : "+"}${money(Math.abs(ch))}</span> in ${days >= 28 ? "the last month" : days + " days"}` : `${inv.length} account${inv.length === 1 ? "" : "s"}`;
-    iHTML = `<div class="girow giinv" data-gt="invest"><span class="ic">${svgI("inv")}</span><span class="gt"><b>Investments</b><span class="mute">${sub}</span></span>
-      ${n > 2 ? sparkSVG(D.vals.slice(i0)) : ""}<span class="gv">${money(total)}</span></div>
+    iHTML = `<div class="giinv" data-gt="invest"><span class="gv">${money(total)}</span><span class="gisub">${sub}</span>${n > 2 ? sparkSVG(line) : ""}</div>
       <button class="gimore" data-gt="invest">Holdings and growth ›</button>`;
-  } else if (showI) iHTML = empty("inv", "📈", "See your investments grow", "Link a brokerage, 401(k) or IRA to track it next to your budget.", "Link one");
-  el.innerHTML = `<div class="gih"><b>Goals &amp; investing</b></div><div class="gicols">${gHTML ? `<div class="gisec">${gHTML}</div>` : ""}${iHTML ? `<div class="gisec">${iHTML}</div>` : ""}</div>`;
-  growBars(el);
-  el.querySelectorAll("[data-gt]").forEach(x => x.onclick = () => go(x.dataset.gt));
-  el.querySelectorAll("[data-gi]").forEach(x => x.onclick = () => { if (x.dataset.gi === "inv") return startLink(true); go("goals"); $("addGoal").click(); });
-  el.querySelectorAll("[data-gx]").forEach(x => x.onclick = () => { const h = store.get("hr_gi_hide") || {}; h[x.dataset.gx] = true; store.set("hr_gi_hide", h); renderGI();
-    toast(x.dataset.gx === "inv" ? "Hidden. Investments stays under More." : "Hidden. Goals stays under More."); });
+  } else if (!hide.inv) iHTML = empty("inv", "📈", "See your investments grow", "Link a brokerage, 401(k) or IRA to track it next to your budget.", "Link one");
+  [[gEl, gHTML], [iEl, iHTML]].forEach(([el, html]) => {
+    el.hidden = !html; el.innerHTML = html; growBars(el);
+    el.querySelectorAll("[data-gt]").forEach(x => x.onclick = () => go(x.dataset.gt));
+    el.querySelectorAll("[data-gi]").forEach(x => x.onclick = () => { if (x.dataset.gi === "inv") return startLink(true); go("goals"); $("addGoal").click(); });
+    el.querySelectorAll("[data-gx]").forEach(x => x.onclick = () => { const h = store.get("hr_gi_hide") || {}; h[x.dataset.gx] = true; store.set("hr_gi_hide", h);
+      closeModal(); setTimeout(renderGI, RM ? 0 : 220); // after the sheet has slid away, so it doesn't empty while it's still showing
+      toast(x.dataset.gx === "inv" ? "Hidden. Investments stays under More." : "Hidden. Goals stays under More."); });
+  });
 }
 
 // ---------- settings + Plaid ----------
