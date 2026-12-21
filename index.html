@@ -807,6 +807,24 @@ button.sr.add{border-style:dashed;font:inherit;color:inherit;padding:10px 12px}b
 .savtbl .sth span:not(:first-child),.savtbl .str span:not(:first-child),.savtbl .str b{text-align:right}
 .svpart{margin-top:10px}.svpart .rnote{margin-top:0}.svrow{display:flex;gap:8px;align-items:center}.svrow input{flex:1;min-width:0;height:44px}.svd{font-weight:600;color:var(--mute)}
 .svhelp{font-size:12.5px;margin-top:6px;line-height:1.4}
+/* net worth, part by part */
+:root{--nw-own:#0D9488;--nw-owe:#DC2626}html.dark{--nw-own:#14A697;--nw-owe:#EF4444}
+.nwb{margin:4px -8px 0}
+.nwr{display:block;width:100%;border:0;background:none;border-radius:12px;padding:9px 8px 11px;text-align:left}
+button.nwr:active{transform:none}button.nwr:hover,button.nwr.on{background:var(--soft)}
+.nwr.sum{border-top:1px solid var(--line);border-radius:0;margin-top:6px;padding-top:12px}
+.nwl{display:flex;justify-content:space-between;gap:12px;font-size:15px;margin-bottom:7px}.nwl b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.nwr.sum .nwl span{font-weight:600}
+.nwt{display:block;position:relative;height:14px}
+.nwt i{position:absolute;top:0;bottom:0}
+.nwt .own,.nwt .owe,.nwt .tot{border-radius:0 4px 4px 0;animation:nwgrow .5s var(--ease) both}.nwt .back{border-radius:4px 0 0 4px;animation-name:nwback}
+.nwt .own{background:var(--nw-own)}.nwt .owe{background:var(--nw-owe)}.nwt .tot{background:var(--mute)}
+.nwt .pale{background:var(--line)}.nwt .zero{width:1px;top:-4px;bottom:-4px;background:var(--mute)}
+@keyframes nwgrow{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}@keyframes nwback{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0)}}
+/* every part's list shares one spot as tall as the longest, so the sheet keeps its size when you switch */
+.nwlists{display:grid;margin-top:14px;border-top:1px solid var(--line);padding-top:4px}
+.nwlist{grid-area:1/1;visibility:hidden}.nwlist.on{visibility:visible}
+.nwlist h3{margin:12px 0 2px;font-size:15px}.nwlist td .mute{font-size:13px}
+.dsk #modal .box:has(.nwb){max-width:560px}
 html.dark .s-match{background:#4338CA}html.dark .s-you,html.dark .stb i.t{background:#818CF8}
 html.dark .sr.all .k i{background:linear-gradient(90deg,#818CF8 50%,var(--accent) 50%)}
 html.dark{color-scheme:dark;--bg:#0E1513;--card:#161E1C;--card2:#1B2421;--line:#27312E;--line2:#3A4642;--text:#E8EEEC;--mute:#98A4A0;--soft:#1F2826;
@@ -1212,7 +1230,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
         <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
           <div class="seg" id="nwRange"><button data-r="1w">1W</button><button data-r="1m">1M</button><button data-r="3m">3M</button><button data-r="6m">6M</button><button data-r="1y">1Y</button><button data-r="all">All</button></div>
           <div class="seg" id="nwY" title="How tall the line's swings look"><button data-y="fit">Zoom in</button><button data-y="zero">From $0</button></div></div>
-        <div class="chartbox"><canvas id="cNet"></canvas></div></div>
+        <div class="chartbox"><canvas id="cNet"></canvas></div><div class="cfoot mobonly" id="nwFoot" role="button" tabindex="0"><span>What makes it up</span><span class="go">›</span></div></div>
     </div>
     <div class="card upcard" id="upCard">
       <div class="seg uptabs" id="upTabs" role="tablist"><button data-u="up" class="on" role="tab">Coming up</button><button data-u="mer" role="tab">Top merchants</button></div>
@@ -3587,20 +3605,38 @@ const shownAccts = () => S.showEmpty ? S.accts : S.accts.filter(a => !isEmptyAcc
 const GROUPS = [["Cash", a => a.type === "depository"], ["Credit cards", a => a.type === "credit"], ["Investments & retirement", a => a.type === "investment"], ["Loans", a => a.type === "loan"], ["Other", a => !["depository", "credit", "investment", "loan"].includes(a.type)]];
 const SUB = { checking: "Checking", savings: "Savings", "credit card": "Credit card", "401k": "401(k)", ira: "IRA", roth: "Roth IRA", brokerage: "Brokerage", "crypto exchange": "Crypto", cd: "CD", "money market": "Money market" };
 
+/** Net worth by kind of thing you own or owe. Every linked account and every item you added lands in exactly one part, with its sign, so the parts always add up to netWorth().net.
+    Items you added sit with their own kind (a 401(k) typed in by hand is retirement money like a linked one). Order: what you own, largest first, then what you owe, largest first. */
+const NW_MAN = { cash: "Cash", retirement: "Investments & retirement", investment: "Investments & retirement", home: "Home", vehicle: "Vehicles", mortgage: "Mortgage", credit: "Credit cards" };
+function nwKinds() {
+  const by = {}, add = (name, acct, v) => { const p = by[name] = by[name] || { name, v: 0, list: [] }; p.v += v; p.list.push({ a: acct, v }); };
+  const seen = new Set(shownAccts().map(a => a.account_id));
+  S.accts.forEach(a => { if (!seen.has(a.account_id)) return; // hidden ones hold $0
+    const owed = ["credit", "loan"].includes(a.type), v = Number(a.current_balance || 0) * (owed ? -1 : 1);
+    add(a.type === "loan" ? (/mortgage|home equity/i.test(a.subtype || "") ? "Mortgage" : "Loans") : (GROUPS.find(([t, f]) => t !== "Other" && f(a)) || ["Other assets"])[0], a, v); });
+  manualAll().forEach(x => { const debt = isDebtKind(x.kind); add(NW_MAN[x.kind] || (debt ? "Loans" : "Other assets"), manualAsAcct(x), Number(x.value || 0) * (debt ? -1 : 1)); });
+  const parts = Object.values(by), size = (p, q) => Math.abs(q.v) - Math.abs(p.v);
+  parts.forEach(p => p.list.sort(size));
+  return [...parts.filter(p => p.v >= 0).sort(size), ...parts.filter(p => p.v < 0).sort(size)];
+}
+/** What makes up net worth: each part's bar starts where the one above it stopped (the pale stretch is the running total so far), so the bars themselves add up to the last one. Tapping a part lists its accounts underneath; the chart stays put. */
 function netWorthBreakdown() {
-  const n = netWorth();
-  const body = [...GROUPS, ["Added by you", null]].map(([title, f]) => {
-    const list = f ? shownAccts().filter(f) : manualAll().map(manualAsAcct); if (!list.length) return "";
-    const owed = title === "Credit cards" || title === "Loans", debt = a => owed || (a._manual && isDebtKind(a._manual.kind));
-    const total = list.reduce((s, a) => s + (debt(a) && !owed ? -1 : 1) * Number(a.current_balance || 0), 0);
-    return `<div class="group"><h3><span>${title}</span><span class="${owed || total < 0 ? "neg" : ""}">${owed || total < 0 ? "−" : ""}${money(Math.abs(total))}</span></h3>
-      <table>${list.map(a => `<tr class="tap" data-id="${esc(a.account_id)}"><td>${esc(a.nickname || a.name)}</td><td class="mute">${a._manual ? esc(manualLabel(a._manual)) : `${esc(SUB[a.subtype] || a.subtype || a.type)} ${a.mask ? "••" + esc(a.mask) : ""}`}</td>
-        <td class="num ${debt(a) ? "neg" : ""}">${debt(a) ? "−" : ""}${money2(Number(a.current_balance || 0))}</td></tr>`).join("")}</table></div>`;
-  }).join("") + `<table style="margin-top:14px"><tr><td><b>Assets</b></td><td class="num pos">${money2(n.a)}</td></tr>
-    <tr><td><b>Liabilities</b></td><td class="num neg">−${money2(n.l)}</td></tr>
-    <tr><td><b>Net worth</b></td><td class="num"><b>${money2(n.net)}</b></td></tr></table>`;
-  openModal("Net worth", "What every account adds or takes away right now", body);
-  $("mBody").querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => acctDetail(tr.dataset.id));
+  const n = netWorth(), parts = nwKinds();
+  if (!parts.length) return openModal("Net worth", "", `<p class="mute">Connect a bank or add an account and it shows here.</p>`);
+  let run = 0; const steps = parts.map(p => { const from = run; run += p.v; return { from, to: run }; });
+  const all = [0, n.net, ...steps.map(s => s.to)], lo = Math.min(...all), span = Math.max(...all) - lo || 1, pc = v => (v - lo) / span * 100;
+  const bar = (from, to, cls, i) => { const a = Math.min(from, to), b = Math.max(from, to), pale = a > 0 ? [0, a] : b < 0 ? [b, 0] : null;
+    return `<span class="nwt">${pale ? `<i class="pale" style="left:${pc(pale[0])}%;width:${pc(pale[1]) - pc(pale[0])}%"></i>` : ""}${b > a ? `<i class="${cls}${to < from ? " back" : ""}" style="left:min(${pc(a)}%,100% - 3px);width:max(3px,${pc(b) - pc(a)}%);animation-delay:${i * 70}ms"></i>` : ""}${lo < 0 ? `<i class="zero" style="left:${pc(0)}%"></i>` : ""}</span>`; };
+  const amt = v => (v < 0 ? "−" : "") + money(Math.abs(v)), kind = a => a._manual ? manualLabel(a._manual) : `${SUB[a.subtype] || a.subtype || a.type}${a.mask ? " ••" + a.mask : ""}`;
+  openModal("Net worth", n.a >= 0 ? `You own ${money(n.a)} and owe ${n.l > 0 ? money(n.l) : "nothing"}` : "What you own, less what you owe", `<div class="nwb">
+    ${parts.map((p, i) => `<button type="button" class="nwr" data-i="${i}" aria-pressed="false"><span class="nwl"><span>${esc(p.name)}</span><b>${amt(p.v)}</b></span>${bar(steps[i].from, steps[i].to, p.v < 0 ? "owe" : "own", i)}</button>`).join("")}
+    <div class="nwr sum"><span class="nwl"><span>Net worth</span><b>${amt(n.net)}</b></span>${bar(0, n.net, "tot", parts.length)}</div></div>
+    <div class="nwlists">${parts.map((p, i) => `<div class="nwlist" data-i="${i}"><h3>${esc(p.name)}</h3><table>${p.list.map(({ a, v }) => `<tr class="tap" data-id="${esc(a.account_id)}"><td>${esc(a.nickname || a.name)}<div class="mute">${esc(kind(a))}</div></td><td class="num">${v < 0 ? "−" : ""}${money2(Math.abs(v))}</td></tr>`).join("")}</table></div>`).join("")}</div>`);
+  const B = $("mBody"), pick = i => { B.querySelectorAll(".nwr[data-i]").forEach(r => { r.classList.toggle("on", r.dataset.i === i); r.setAttribute("aria-pressed", r.dataset.i === i); });
+    B.querySelectorAll(".nwlist").forEach(l => l.classList.toggle("on", l.dataset.i === i)); };
+  B.querySelectorAll(".nwr[data-i]").forEach(r => r.onclick = () => pick(r.dataset.i));
+  B.querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => acctDetail(tr.dataset.id));
+  pick("0");
 }
 /** Everything in the range that is not counted, grouped so the totals can be reconciled. */
 function showLeftOut() {
@@ -3662,7 +3698,8 @@ function renderOverview() {
 $("cardInc").onclick = () => drillTx("Income", rangeSub(), () => rangeTx().filter(isIncome));
 $("cardSpent").onclick = () => drillTx("Everything you spent", rangeSub(), () => rangeTx().filter(isSpendish), "amt");
 $("cardFlow").onclick = () => drillTx("Money in and out", rangeSub(), () => rangeTx().filter(t => isSpendish(t) || isIncome(t)));
-$("cardNet").onclick = netWorthBreakdown;
+$("cardNet").onclick = $("nwFoot").onclick = netWorthBreakdown;
+$("nwFoot").onkeydown = e => { if (e.key === "Enter") netWorthBreakdown(); };
 $("addManual").onclick = addAccountMenu;
 
 /** Phone chart headlines are rewritten for each day as a finger slides along the chart. So the text doesn't shift as a number
