@@ -5362,7 +5362,7 @@ function insightItems() {
 /** Look at full months since each budget was set and suggest changes; also spot big categories with no budget. */
 function budgetSuggestions() {
   const { fullMonths } = coverage(); if (!fullMonths.length) return [];
-  const dismissed = S.settings.dismissed || {}, out = [], typ = (usualMonthly() || { typ: {} }).typ;
+  const dismissed = S.settings.dismissed || {}, out = [], r10 = v => Math.max(10, Math.ceil(v / 10) * 10), typ = (usualMonthly() || { typ: {} }).typ;
   const per = m => sumBy(monthTx(m).filter(isSpendish), eff, t => t.amount);
   const recent = fullMonths.slice(0, 3), tbl = Object.fromEntries(recent.map(m => [m, per(m)]));
   const bud = {}; S.budgets.forEach(b => bud[b.category] = b);
@@ -5373,10 +5373,10 @@ function budgetSuggestions() {
     const b = bud[c];
     if (b) {
       const since = (b.updated_at || "0000").slice(0, 7), ms = recent.filter(m => m >= since); if (!ms.length) return;
-      const amt = Number(b.monthly_amount), vals = ms.map(m => tbl[m][c] || 0), u = typ[c] || 0, to = budUp(u), n = vals.length;
-      if (vals.every(v => v > amt * 1.1)) { if (to > amt) out.push({ key: `raise:${c}:${to}`, c, to, cls: "warn", ic: "📈", msg: `${pretty(c)} ran over budget ${n === 1 ? "last month" : `${n} months in a row`}`, sub: `Usually ${money(u)} against ${money(amt)}. Raise it, or keep it and cut back.`, btn: `Raise to ${money(to)}` }); }
+      const amt = Number(b.monthly_amount), vals = ms.map(m => tbl[m][c] || 0), avg = vals.reduce((x, y) => x + y, 0) / vals.length, u = typ[c] || 0, to = budUp(u), n = vals.length;   // keys stay on the average, so a suggestion you dismissed stays dismissed
+      if (vals.every(v => v > amt * 1.1)) { if (to > amt) out.push({ key: `raise:${c}:${r10(avg)}`, c, to, cls: "warn", ic: "📈", msg: `${pretty(c)} ran over budget ${n === 1 ? "last month" : `${n} months in a row`}`, sub: `Usually ${money(u)} against ${money(amt)}. Raise it, or keep it and cut back.`, btn: `Raise to ${money(to)}` }); }
       else if (vals.every(v => v <= 0.5)) out.push({ key: `remove:${c}`, c, to: 0, cls: "info", ic: "🧹", msg: `No ${pretty(c)} spending ${n === 1 ? "last month" : `in ${n} months`}`, sub: `Remove the ${money(amt)} budget and move it to savings.`, btn: "Remove budget" });
-      else if (amt >= 50 && to && to < amt && vals.every(v => v < amt * .5)) out.push({ key: `lower:${c}:${to}`, c, to, cls: "ok", ic: "💰", msg: `You only use about half your ${pretty(c)} budget`, sub: `Usually ${money(u)} of ${money(amt)}. Lowering it frees ${money(amt - to)}/mo for savings.`, btn: `Lower to ${money(to)}` });
+      else if (amt >= 50 && to && to < amt && vals.every(v => v < amt * .5)) out.push({ key: `lower:${c}:${r10(avg * 1.15)}`, c, to, cls: "ok", ic: "💰", msg: `You only use about half your ${pretty(c)} budget`, sub: `Usually ${money(u)} of ${money(amt)}. Lowering it frees ${money(amt - to)}/mo for savings.`, btn: `Lower to ${money(to)}` });
     } else if (!hidden.has(c)) {
       const u = typ[c] || 0, to = budUp(u);
       if (u >= 150) out.push({ key: `add:${c}`, c, to, cls: "info", ic: "➕", msg: `${pretty(c)} is usually ${money(u)}/mo with no budget`, sub: "It's all landing in Everything else. Giving it its own budget makes it easier to track.", btn: `Add ${money(to)} budget` });
