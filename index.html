@@ -901,7 +901,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   .layer .box,#sheet .box{border-radius:24px 24px 0 0;animation:up .46s var(--spring)}
   .layer.closing .box{animation:down .24s cubic-bezier(.4,0,1,1) both}
 }
-/* ---------- calm Home (Dec 12): on the phone, lists fold into one card of rows; a tap opens the full card. Order: Accounts, Saved, Coming up, Insights, Goals, Investments ---------- */
+/* ---------- calm Home (Dec 12): on the phone, lists fold into one card of rows; a tap opens the full card. Order: Accounts, Saved, Investments, Coming up, Insights, Goals ---------- */
 .acsum .ah b,.savh b{text-transform:uppercase}
 .homesum{display:none}
 .upi{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--line2);margin:0 8px 1px 2px;vertical-align:middle}.upi.pay{background:var(--accent)}
@@ -5311,13 +5311,13 @@ function renderHomeSum() {
   if ($("acSum").querySelector(".arow")) out.push(row("acSum", $("acSum").querySelector(".rcline") ? "Accounts\u0000" : "Accounts", "Net cash " + tx('.arow[data-k="net"] .av', $("acSum")), tx('.arow[data-k="chk"] .av', $("acSum"))));
   if (!$("savCard").hidden && $("savCard").innerHTML) { const big = $("savCard").querySelector(".savbig");
     out.push(row("savCard", tx(".savh b", $("savCard")) || "Saved", tx(".savtop .mute", $("savCard")) || tx(".savnone", $("savCard")), big ? big.textContent.trim() : "", big && big.classList.contains("neg"))); }
+  if (!$("invCard").hidden && $("invCard").innerHTML) out.push(row("invCard", "Investments", tx(".gisub", $("invCard")) || "Link a brokerage or 401(k)", tx(".gv", $("invCard"))));
   if (tx("#upSum")) out.push(row("upCard", "Coming up", tx("#upSum"), ""));
   const ins = [...$("insights").querySelectorAll(".isc:not(.ok)")];
   if ($("insights").children.length) { const top = $("insights").querySelector(".isc.bad .t1") || $("insights").querySelector(".isc .t1");
     out.push(row("insWrap", "Insights", ins.length ? (top ? top.textContent : "") : S.tx.length ? "All clear" : "Nothing to flag yet", ins.length ? String(ins.length) : "")); }
   if (!$("goalCard").hidden && $("goalCard").innerHTML) { const g = [...$("goalCard").querySelectorAll(".g1 span")].slice(0, 2).map(e => e.textContent.trim());
     out.push(row("goalCard", "Goals", g.length ? g.join(" · ") : "Set a goal", "")); }
-  if (!$("invCard").hidden && $("invCard").innerHTML) out.push(row("invCard", "Investments", tx(".gisub", $("invCard")) || "Link a brokerage or 401(k)", tx(".gv", $("invCard"))));
   const html = out.join("").replace("Accounts\u0000", 'Accounts<span class="rcd" title="A bank needs a fresh sign-in"></span>');
   if (el.dataset.h === html) return;
   el.dataset.h = html; el.innerHTML = html;
