@@ -901,7 +901,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   #p-overview>*{order:90;min-width:0}
   #mobTop{display:contents}
   #installHint{order:1}#coverage{order:2}#welcome{order:3}#recapCard{order:4}#leftCard{order:5}
-  #swipe{order:10}#swipeDots{order:11}#homeSum{order:20}#p-overview>.fcrow{order:30}#aiCard{order:70}#homeSetup{order:80}#histCard{order:81}
+  #swipe{order:10}#swipeDots{order:11}#homeSum{order:20}#p-overview>.fcrow{order:30}#aiCard{order:70}#homeSetup{order:80}#homeSetup.first{order:3}#histCard{order:81}
   #p-overview #acSum,#p-overview #insWrap,#p-overview #upCard,#p-overview #savCard,#p-overview #giCard{display:none!important}
   /* the summary card */
   .homesum{display:block;padding:0!important;overflow:hidden}
@@ -980,7 +980,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
   .dsk #p-overview>*{order:90;min-width:0}
   .dsk #installHint{order:1}.dsk #coverage{order:2}.dsk #welcome{order:3}.dsk #recapCard{order:4}.dsk #leftCard{order:5}
   .dsk #p-overview>.two:not(.fcrow){order:10}.dsk #homeSum{order:20}.dsk #p-overview>.fcrow{order:30}
-  .dsk #aiCard{order:70}.dsk #homeSetup{order:80}.dsk #histCard{order:81}
+  .dsk #aiCard{order:70}.dsk #homeSetup{order:80}.dsk #homeSetup.first{order:3}.dsk #histCard{order:81}
   .dsk #p-overview>.strip,.dsk #p-overview>.grid,.dsk #p-overview>.fcrow>.card:not(#fcCard),
   .dsk #p-overview #acSum,.dsk #p-overview #insWrap,.dsk #p-overview #upCard,.dsk #p-overview #savCard,.dsk #p-overview #giCard{display:none!important}
   .dsk #p-overview>.fcrow{grid-template-columns:minmax(0,1fr)}
@@ -1275,7 +1275,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
     <div class="card">
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
         <h2 style="margin:0">Budget by category</h2>
-        <div class="btns"><button id="addBud" class="mini">+ Add category</button><button id="applyAll" class="mini primary">Apply suggested</button><button id="budEdit" class="mini mobonly">Edit</button></div>
+        <div class="btns"><button id="addBud" class="mini">+ Add category</button><button id="applyAll" class="mini primary">Review suggested</button><button id="budEdit" class="mini mobonly">Edit</button></div>
       </div>
       <div class="mute" id="budNote" style="margin:8px 0 6px"></div>
       <div id="budList"></div>
@@ -2701,10 +2701,10 @@ function buildDigest() {
   const sp = sumBy(monthTx(m).filter(isSpendish), eff, t => t.amount);
   const lastSame = pm ? netSpend(monthTx(pm).filter(t => +t.date.slice(8) <= day)) : null;
   const wk = S.tx.filter(t => t.date > dstr(dnum(today) - 7) && t.date <= today), pwk = S.tx.filter(t => t.date > dstr(dnum(today) - 14) && t.date <= dstr(dnum(today) - 7));
-  const nw = netWorth();
+  const nw = netWorth(), B = budgetLeft();
   return {
     as_of: today, month: monthLong(m), day_of_month: day, days_in_month: dim(m),
-    this_month: { income: r0(st.inc), spending: r0(st.sp), kept: r0(st.net), budget_total: r0(tb), budget_pace_by_today: r0(tb * day / dim(m)), last_month_by_same_day: lastSame == null ? null : r0(lastSame) },
+    this_month: { income: r0(st.inc), spending: r0(st.sp), kept: r0(st.net), budget_total: r0(tb), budget_pace_by_today: r0(tb * day / dim(m)), last_month_by_same_day: lastSame == null ? null : r0(lastSame), budget_left_after_bills_still_due: B ? r0(B.left) : null },
     last_month: pm ? (s => ({ month: monthLong(pm), income: r0(s.inc), spending: r0(s.sp), kept: r0(s.net) }))(monthStats(pm)) : null,
     categories: [...new Set([...Object.keys(sp), ...Object.keys(bud)])].filter(c => !NOT_BUDGETED.includes(c))
       .map(c => ({ category: pretty(c), spent: r0(sp[c] || 0), budget: bud[c] ? r0(bud[c]) : null, usual_month: usual[c] ? r0(usual[c]) : null })).filter(x => x.spent || x.budget).sort((a, b) => b.spent - a.spent).slice(0, 14),
@@ -4758,38 +4758,52 @@ function openForecast() {
 }
 
 // ---------- set up my budget for me: budgets from what you actually spend ----------
-function budgetPlan() {
+/** What each category usually costs in a month: the middle of up to three recent full months, so one odd month doesn't skew it.
+ *  Every suggested budget (setup, the Budget list, budget suggestions) comes from here, so they always name the same amount. */
+function usualMonthly() {
+  const day = todayISO(); if (S._um && S._um.v === S._ver && S._um.d === day) return S._um.r;
   const since = fullSince(), full = coverage().fullMonths, solid = full.filter(m => !since || m + "-01" >= since);
   const months = (solid.length >= 2 ? solid : full).slice(0, 3);   // newest first
   const per = {};   // category -> [total per month]
-  let basis;
+  let basis = null;
   if (months.length) {
     months.forEach((m, i) => monthTx(m).filter(isSpendish).forEach(t => { const c = eff(t); (per[c] = per[c] || Array(months.length).fill(0))[i] += t.amount; }));
     basis = `your last ${months.length === 1 ? "full month" : months.length + " full months"}`;
   } else {   // a new account without a full month yet: scale up the last 30 days if there's enough history
-    const start = coverage().min; if (!start || dnum(todayISO()) - dnum(start) < 21) return null;
-    const from = dstr(Math.max(dnum(start), dnum(todayISO()) - 30)), days = dnum(todayISO()) - dnum(from) + 1;
-    S.tx.filter(t => t.date >= from && isSpendish(t)).forEach(t => { const c = eff(t); (per[c] = per[c] || [0])[0] += t.amount * 30.44 / days; });
-    basis = "your spending so far";
+    const start = coverage().min;
+    if (start && dnum(day) - dnum(start) >= 21) {
+      const from = dstr(Math.max(dnum(start), dnum(day) - 30)), days = dnum(day) - dnum(from) + 1;
+      S.tx.filter(t => t.date >= from && isSpendish(t)).forEach(t => { const c = eff(t); (per[c] = per[c] || [0])[0] += t.amount * 30.44 / days; });
+      basis = "your spending so far";
+    }
   }
-  const up = n => { const step = n < 200 ? 10 : n < 1000 ? 25 : 50; return Math.ceil(n / step) * step; };
-  const rows = [], small = [];
-  Object.entries(per).filter(([c]) => !NOT_BUDGETED.includes(c)).forEach(([c, arr]) => { const typ = median(arr);
-    if (typ >= 25) rows.push({ c, amt: up(typ), typ }); else if (typ > 0) small.push(typ); });
+  const r = basis ? { basis, typ: Object.fromEntries(Object.entries(per).map(([c, arr]) => [c, Math.max(0, median(arr))])) } : null;
+  S._um = { v: S._ver, d: day, r }; return r;
+}
+/** A usual month rounded up to a tidy budget: by 10s, then 25s from $200, then 50s from $1,000. */
+const budUp = n => { const step = n < 200 ? 10 : n < 1000 ? 25 : 50; return n > 0.5 ? Math.ceil(n / step) * step : 0; };
+function budgetPlan() {
+  const u = usualMonthly(); if (!u) return null;
+  const cur = budgetMap(), hidden = new Set(S.settings.budget_hidden || []), rows = []; let rest = 0;
+  Object.entries(u.typ).filter(([c, typ]) => typ > 0.5 && !NOT_BUDGETED.includes(c)).forEach(([c, typ]) => {
+    if (cur[c] || (typ >= 25 && !hidden.has(c))) rows.push({ c, amt: budUp(typ), typ }); else rest += typ; });
   rows.sort((a, b) => b.typ - a.typ);
-  const rest = small.reduce((s, x) => s + x, 0); if (rest >= 5) rows.push({ c: "__OTHER", amt: up(rest), typ: rest });
-  return rows.length ? { rows, basis } : null;
+  if (rest >= 5) rows.push({ c: "__OTHER", amt: budUp(rest), typ: rest });
+  return rows.length ? { rows, basis: u.basis } : null;
 }
 function openBudgetSetup() {
   const plan = budgetPlan(); if (!plan) return toast("Headroom needs about a month of transactions to suggest budgets", true);
-  const cur = budgetMap(), inc = expectedIncome();
+  const cur = budgetMap(), inc = expectedIncome(), has = Object.values(cur).some(v => v > 0);
+  plan.rows.forEach(r => r.on = !cur[r.c]);   // a budget you already chose changes only if you tick it
+  const listed = new Set(plan.rows.map(r => r.c)), kept = Object.entries(cur).filter(([c]) => !listed.has(c)).reduce((s, [, v]) => s + v, 0);
   const draw = () => {
-    const tot = plan.rows.filter(r => r.on !== false).reduce((s, r) => s + (Number(r.amt) || 0), 0);
+    const n = plan.rows.filter(r => r.on && r.amt > 0).length, tot = kept + plan.rows.reduce((s, r) => s + (r.on ? Number(r.amt) || 0 : cur[r.c] || 0), 0);
+    $("bsApply").disabled = !n; $("bsApply").textContent = n ? `Apply ${n} budget${n === 1 ? "" : "s"}` : "Apply budgets";
     $("bsTot").innerHTML = `Total <b>${money(tot)}</b> a month${inc ? ` · ${inc - tot >= 0 ? `leaves <b class="pos">${money(inc - tot)}</b> of your ${money(inc)} income` : `<b class="neg">${money(tot - inc)}</b> more than your ${money(inc)} income`}` : ""}`;
   };
   openModal("Set up my budget", `From ${plan.basis}`, `
-    <p class="mute" style="margin:0 0 8px">Based on what you usually spend. Edit or untick, then apply.${Object.keys(cur).length ? " Budgets you already have are replaced only where you tick them." : ""}</p>
-    ${plan.rows.map((r, i) => `<label class="bsrow"><input type="checkbox" data-bi="${i}" checked><span>${catIcon(r.c, 26)}${esc(pretty(r.c))}<span class="mute">${cur[r.c] ? `now ${money(cur[r.c])}` : `usually ${money(r.typ)}`}</span></span>
+    <p class="mute" style="margin:0 0 8px">Based on what you usually spend. ${has ? "Tick any you want to use. The rest stay as they are." : "Edit or untick, then apply."}</p>
+    ${plan.rows.map((r, i) => `<label class="bsrow"><input type="checkbox" data-bi="${i}" ${r.on ? "checked" : ""}><span>${catIcon(r.c, 26)}${esc(pretty(r.c))}<span class="mute">${cur[r.c] ? `now ${money(cur[r.c])}` : `usually ${money(r.typ)}`}</span></span>
       <input type="number" inputmode="numeric" min="0" step="5" data-ba="${i}" value="${r.amt}"></label>`).join("")}
     <div class="bstot" id="bsTot"></div>
     <div class="btns" style="margin-top:12px"><button class="primary" id="bsApply">Apply budgets</button></div>`);
@@ -4797,14 +4811,15 @@ function openBudgetSetup() {
   $("mBody").querySelectorAll("[data-ba]").forEach(el => el.oninput = () => { plan.rows[+el.dataset.ba].amt = Math.max(0, Math.round(Number(el.value) || 0)); draw(); });
   draw();
   $("bsApply").onclick = async () => {
-    const pick = plan.rows.filter(r => r.on !== false && r.amt > 0); if (!pick.length) return toast("Nothing ticked");
+    const pick = plan.rows.filter(r => r.on && r.amt > 0); if (!pick.length) return toast("Nothing ticked");
     $("bsApply").disabled = true; $("bsApply").textContent = "Applying…";
     for (const r of pick) await saveBudget(r.c, r.amt, true);
     closeModal(); renderAll(); toast(`${pick.length} budget${pick.length === 1 ? "" : "s"} set`);
   };
 }
 function renderSetupCards() {
-  const few = S.budgets.filter(b => Number(b.monthly_amount) > 0).length < 3, plan = few ? budgetPlan() : null;
+  const n = S.budgets.filter(b => Number(b.monthly_amount) > 0).length, plan = n < 3 ? budgetPlan() : null;
+  $("homeSetup").classList.toggle("first", !n);   // no budget yet: this comes first on Home; otherwise it stays near the end
   const card = id => { const el = $(id); el.hidden = !plan; if (!plan) return;
     el.innerHTML = `<div><b>✨ Set up my budget for me</b><div class="mute">Headroom can create budgets from ${esc(plan.basis)}. You can change every amount before anything is saved.</div></div><button class="primary">Set it up</button>`;
     el.querySelector("button").onclick = openBudgetSetup; };
@@ -4877,6 +4892,7 @@ function pollHistory() {
 }
 
 // ---------- monthly recap: how last month went (Home card for the first week of a month) ----------
+const NOT_A_WIN = ["RENT_AND_UTILITIES", "LOAN_PAYMENTS", "MEDICAL", "GOVERNMENT_AND_NON_PROFIT", "OTHER"];
 function recapData(m) {
   const st = monthStats(m), prev = [1, 2, 3].map(k => addMonths(m, -k)).filter(x => S.months.includes(x) && coverage().fullMonths.includes(x));
   const avgSp = prev.length ? prev.reduce((s, x) => s + monthStats(x).sp, 0) / prev.length : null;
@@ -4887,12 +4903,16 @@ function recapData(m) {
   const ups = changes.filter(x => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 3), downs = changes.filter(x => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 3);
   const bud = S.budgets.filter(b => !NOT_BUDGETED.includes(b.category) && Number(b.monthly_amount) > 0);
   const within = bud.filter(b => (sp[b.category] || 0) <= Number(b.monthly_amount) + carryWith(b, m) + .5);
+  // the best win: everyday spending you have every month that came in clearly under your usual (not rent, loans, health or taxes)
+  const every = c => prev.length >= 2 && prev.every(x => monthTx(x).some(t => isSpendish(t) && eff(t) === c));
+  const win = Object.keys(usual).filter(c => !NOT_BUDGETED.includes(c) && !NOT_A_WIN.includes(c)).map(c => ({ c, u: usual[c], d: usual[c] - (sp[c] || 0) }))
+    .filter(x => x.d >= 20 && x.d >= x.u * .1 && every(x.c)).sort((a, b) => b.d - a.d)[0] || null;
   const bills = billNames();   // rent and other bills aren't "purchases"
   const biggest = monthTx(m).filter(t => t._k === "spend" && !["RENT_AND_UTILITIES", "LOAN_PAYMENTS"].includes(eff(t)) && !bills.has(tname(t).toLowerCase()))
     .sort((a, b) => b.amount - a.amount)[0] || null;
   let nw = null; try { const s2 = nwSeries(false), i0 = s2.labels.findIndex(d => d >= m + "-01"), i1 = s2.labels.map(d => d <= endOfMonth(m)).lastIndexOf(true);
     if (i0 > 0 && i1 >= i0 && s2.labels[i0 - 1] >= s2.start) nw = nwDelta(s2, i0 - 1, i1); } catch (e) {}
-  return { m, st, avgSp, ups, downs, bud, within, biggest, nw, fees: feesOf(monthTx(m)), rate: st.inc > 0 ? st.net / st.inc : null };
+  return { m, st, avgSp, ups, downs, win, bud, within, biggest, nw, fees: feesOf(monthTx(m)), rate: st.inc > 0 ? st.net / st.inc : null };
 }
 /** Card interest and bank fees in a list (a rebate, like an ATM refund, counts against them). */
 function feesOf(list) {
@@ -4913,7 +4933,7 @@ function renderRecap() {
   el.hidden = !show; if (!show) return;
   const r = recapData(m);
   el.innerHTML = `<div class="rh"><span>📅 ${esc(monthLong(m).split(" ")[0])} in review</span><button class="mini ghost" id="recapX" aria-label="Dismiss">×</button></div>
-    <div class="rl">${r.st.net >= 0 ? `You kept <b class="pos">${money(r.st.net)}</b>${r.rate != null ? ` (${Math.round(r.rate * 100)}% of what came in)` : ""}${(sv => sv.on && sv.totalRate != null ? ` · ${pctTxt(sv.totalRate)} with your 401(k)` : "")(savingsFor(m))}` : `You spent <b class="neg">${money(-r.st.net)}</b> more than came in`}${r.bud.length ? ` · ${r.within.length} of ${r.bud.length} budgets on track` : ""}</div>
+    <div class="rl">${r.st.net >= 0 ? `You kept <b class="pos">${money(r.st.net)}</b>${r.rate != null ? ` (${Math.round(r.rate * 100)}% of what came in)` : ""}${(sv => sv.on && sv.totalRate != null ? ` · ${pctTxt(sv.totalRate)} with your 401(k)` : "")(savingsFor(m))}` : `You spent <b class="neg">${money(-r.st.net)}</b> more than came in`}${r.bud.length && r.within.length === r.bud.length ? " · every budget on track 🎉" : r.win ? ` · ${esc(pretty(r.win.c))} <b class="pos">${money(r.win.d)}</b> under your usual` : r.bud.length ? ` · ${r.within.length} of ${r.bud.length} budgets on track` : ""}</div>
     <div class="go">See the recap ›</div>`;
   el.onclick = e => { if (e.target.id === "recapX") { e.stopPropagation(); store.set("hr_recap_seen", m); el.hidden = true; return; } openRecap(m); };
 }
@@ -4923,6 +4943,7 @@ function openRecap(m) {
   openModal(`${name} in review`, monthLong(m), `
     <div class="rgrid"><div><span class="mute">Earned</span><b class="pos">${money(r.st.inc)}</b></div><div><span class="mute">Spent</span><b>${money(r.st.sp)}</b></div>
       <div><span class="mute">Kept</span><b class="${r.st.net < 0 ? "neg" : "pos"}">${money(r.st.net)}</b>${r.rate != null ? `<span class="mute">${Math.round(r.rate * 100)}%</span>` : ""}</div></div>
+    ${r.win ? `<p class="rnote">🎉 ${esc(pretty(r.win.c))} came in <b class="pos">${money(r.win.d)}</b> under your usual.</p>` : ""}
     ${(sv => sv.on && sv.totalRate != null ? `<p class="rnote">With your 401(k), you saved <b>${money(sv.saved)}</b>, ${pctTxt(sv.totalRate)} of all your pay. <a class="link" id="recapSav">See savings</a></p>` : "")(savingsFor(m))}
     ${r.avgSp ? `<p class="rnote">${Math.abs(r.st.sp - r.avgSp) / r.avgSp < .05 ? "Spending was about the same as your usual month." : `Spending was <b>${money(Math.abs(r.st.sp - r.avgSp))} ${r.st.sp > r.avgSp ? "more" : "less"}</b> than your usual ${money(r.avgSp)}.`}${r.nw != null ? ` Net worth ${r.nw >= 0 ? "grew" : "fell"} ${money(Math.abs(r.nw))}.` : ""}</p>` : ""}
     ${feesLine(r.fees, true)}
@@ -5341,7 +5362,7 @@ function insightItems() {
 /** Look at full months since each budget was set and suggest changes; also spot big categories with no budget. */
 function budgetSuggestions() {
   const { fullMonths } = coverage(); if (!fullMonths.length) return [];
-  const dismissed = S.settings.dismissed || {}, out = [], r10 = v => Math.max(10, Math.ceil(v / 10) * 10);
+  const dismissed = S.settings.dismissed || {}, out = [], typ = (usualMonthly() || { typ: {} }).typ;
   const per = m => sumBy(monthTx(m).filter(isSpendish), eff, t => t.amount);
   const recent = fullMonths.slice(0, 3), tbl = Object.fromEntries(recent.map(m => [m, per(m)]));
   const bud = {}; S.budgets.forEach(b => bud[b.category] = b);
@@ -5352,13 +5373,13 @@ function budgetSuggestions() {
     const b = bud[c];
     if (b) {
       const since = (b.updated_at || "0000").slice(0, 7), ms = recent.filter(m => m >= since); if (!ms.length) return;
-      const amt = Number(b.monthly_amount), vals = ms.map(m => tbl[m][c] || 0), avg = vals.reduce((x, y) => x + y, 0) / vals.length, n = vals.length;
-      if (vals.every(v => v > amt * 1.1)) out.push({ key: `raise:${c}:${r10(avg)}`, c, to: r10(avg), cls: "warn", ic: "📈", msg: `${pretty(c)} ran over budget ${n === 1 ? "last month" : `${n} months in a row`}`, sub: `Averaging ${money(avg)} against ${money(amt)}. Raise it, or keep it and cut back.`, btn: `Raise to ${money(r10(avg))}` });
+      const amt = Number(b.monthly_amount), vals = ms.map(m => tbl[m][c] || 0), u = typ[c] || 0, to = budUp(u), n = vals.length;
+      if (vals.every(v => v > amt * 1.1)) { if (to > amt) out.push({ key: `raise:${c}:${to}`, c, to, cls: "warn", ic: "📈", msg: `${pretty(c)} ran over budget ${n === 1 ? "last month" : `${n} months in a row`}`, sub: `Usually ${money(u)} against ${money(amt)}. Raise it, or keep it and cut back.`, btn: `Raise to ${money(to)}` }); }
       else if (vals.every(v => v <= 0.5)) out.push({ key: `remove:${c}`, c, to: 0, cls: "info", ic: "🧹", msg: `No ${pretty(c)} spending ${n === 1 ? "last month" : `in ${n} months`}`, sub: `Remove the ${money(amt)} budget and move it to savings.`, btn: "Remove budget" });
-      else if (amt >= 50 && vals.every(v => v < amt * .5)) out.push({ key: `lower:${c}:${r10(avg * 1.15)}`, c, to: r10(avg * 1.15), cls: "ok", ic: "💰", msg: `You only use about half your ${pretty(c)} budget`, sub: `Averaging ${money(avg)} of ${money(amt)}. Lowering it frees ${money(amt - r10(avg * 1.15))}/mo for savings.`, btn: `Lower to ${money(r10(avg * 1.15))}` });
+      else if (amt >= 50 && to && to < amt && vals.every(v => v < amt * .5)) out.push({ key: `lower:${c}:${to}`, c, to, cls: "ok", ic: "💰", msg: `You only use about half your ${pretty(c)} budget`, sub: `Usually ${money(u)} of ${money(amt)}. Lowering it frees ${money(amt - to)}/mo for savings.`, btn: `Lower to ${money(to)}` });
     } else if (!hidden.has(c)) {
-      const vals = recent.map(m => tbl[m][c] || 0), avg = vals.reduce((x, y) => x + y, 0) / vals.length;
-      if (avg >= 150) out.push({ key: `add:${c}`, c, to: r10(avg), cls: "info", ic: "➕", msg: `${pretty(c)} averages ${money(avg)}/mo with no budget`, sub: "It's all landing in Everything else. Giving it its own budget makes it easier to track.", btn: `Add ${money(r10(avg))} budget` });
+      const u = typ[c] || 0, to = budUp(u);
+      if (u >= 150) out.push({ key: `add:${c}`, c, to, cls: "info", ic: "➕", msg: `${pretty(c)} is usually ${money(u)}/mo with no budget`, sub: "It's all landing in Everything else. Giving it its own budget makes it easier to track.", btn: `Add ${money(to)} budget` });
     }
   });
   return out.filter(x => !dismissed[x.key]);
@@ -5473,7 +5494,8 @@ function renderBudget() {
   const cats = [...new Set([...Object.keys(avg).filter(c => avg[c] > 0.5), ...Object.keys(spent).filter(c => Math.abs(spent[c]) > 0.5), ...Object.keys(bud), ...(S.settings.budget_added || [])])]
     .filter(c => bud[c] || !hiddenB.has(c)).filter(c => !NOT_BUDGETED.includes(c))
     .sort((a, b) => (!!bud[b] - !!bud[a]) || ((bud[b] || avg[b] || spent[b] || 0) - (bud[a] || avg[a] || spent[a] || 0)));
-  S.suggest = Object.fromEntries(cats.map(c => [c, avg[c] > 0 ? Math.ceil(avg[c] / 10) * 10 : 0]));
+  const typ = (usualMonthly() || { typ: {} }).typ;
+  S.suggest = Object.fromEntries(cats.map(c => [c, budUp(typ[c] || 0)]));
   const otherCats = Object.keys(spent).filter(c => !bud[c] && !NOT_BUDGETED.includes(c));
   const otherSpent = otherCats.reduce((s, c) => s + spent[c], 0);
   const allS = Object.entries(spent).filter(([c]) => !NOT_BUDGETED.includes(c)).reduce((s, [, v]) => s + v, 0);
@@ -5503,7 +5525,7 @@ function renderBudget() {
     </div>`;
   };
   $("budList").innerHTML = cats.map(c => row(c, spent[c] || 0, (bud[c] || 0) * f, { carry: carry[c] || 0,
-    sub: `avg ${avg[c] ? money(avg[c]) : "–"}${bud[c] && S.suggest[c] && S.suggest[c] !== bud[c] ? ` · <a class="link sug" data-c="${esc(c)}">use ${money(S.suggest[c])}</a>` : ""}` })).join("")
+    sub: `${typ[c] > 0.5 ? `usually ${money(typ[c])}` : `avg ${avg[c] ? money(avg[c]) : "–"}`}${bud[c] && S.suggest[c] && S.suggest[c] !== bud[c] ? ` · <a class="link sug" data-c="${esc(c)}">use ${money(S.suggest[c])}</a>` : ""}` })).join("")
     + row("__OTHER", otherSpent, (bud.__OTHER || 0) * f, { other: true, sub: otherCats.length ? `${otherCats.length} categor${otherCats.length === 1 ? "y" : "ies"} without a budget` : "Catches anything without its own budget" });
   growBars($("budList"));
   $("budList").querySelectorAll(".bud").forEach(i => i.onchange = () => saveBudget(i.dataset.cat, Number(i.value) || 0));
@@ -5555,11 +5577,7 @@ function removeBudgetCat(cat) {
     S.filterSig = null; renderAll(); toast("Category deleted");
   };
 }
-$("applyAll").onclick = async () => {
-  $("applyAll").disabled = true;
-  for (const [c, v] of Object.entries(S.suggest || {})) if (v) await saveBudget(c, v, true);
-  $("applyAll").disabled = false; renderBudget(); toast("Suggested budgets applied");
-};
+$("applyAll").onclick = openBudgetSetup;
 $("addBud").onclick = () => {
   const have = new Set(S.budgets.map(b => b.category));
   const opts = pickCats().filter(c => !have.has(c) && !["INCOME", "TRANSFER_IN", "TRANSFER_OUT", "OTHER"].includes(c));
