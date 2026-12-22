@@ -2587,7 +2587,7 @@ const AI_TOOLS = {
   },
   recurring_bills() {
     const live = recurringList().live;
-    return { monthly_total: r0(live.reduce((s, r) => s + (Number(r.cadence) === 30 ? r.amount : r.amount * 30.44 / (Number(r.cadence) || 30)), 0)),
+    return { monthly_total: r0(live.reduce((s, r) => s + perMonth(r), 0)),
       bills: live.map(r => ({ name: r.name, amount: r2(r.amount), how_often: r.cadLabel, next: r.next, ...(r.lateSince ? { late_since: r.lateSince } : {}), category: pretty(r.cat) })),
       stopped: recurringList().stopped.map(r => ({ name: r.name, amount: r2(r.amount), last_charged: r.last })),
       price_increases: priceChanges().map(p => ({ name: p.name, from: r2(p.from), to: r2(p.to), since: p.date })) };
@@ -4259,7 +4259,10 @@ function detectRecurring() {
   const bySize = (a, b) => perMonth(b) - perMonth(a);
   return { strong: strong.sort(bySize), weak: weak.sort(bySize) };
 }
-const perMonth = r => r.amount * (30.44 / (r.cadence || 30));
+/** What a bill comes to in one month. A monthly bill is its own amount, and the ones that come every few months are split
+ *  evenly over those months, so the total matches the bills listed; weekly ones use the average month of 30.44 days. */
+const MONTHS_IN = { 30: 1, 61: 2, 91: 3, 182: 6, 365: 12 };
+const perMonth = r => { const c = Number(r.cadence) || 30; return MONTHS_IN[c] ? r.amount / MONTHS_IN[c] : r.amount * 30.44 / c; };
 /** A bill whose store now prints a new name on the statement ("Withdrawal from DOMINION ENERGY BILLPAY" became "DOMINION
  *  ENERGY") carries on with the charges that keep its schedule under the new name. */
 const VARY_CATS = new Set(["RENT_AND_UTILITIES", "LOAN_PAYMENTS", "GENERAL_SERVICES"]);   // utilities and insurance change amount month to month
