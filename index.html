@@ -87,6 +87,22 @@ tr.tap:hover td{background:var(--card2)}td.tap{color:var(--accent-d)}td.tap:hove
 .acrow .ian span:first-child{font-weight:500;font-size:15.5px}.acrow>b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .acrow .acv{color:var(--line2);font-size:20px;line-height:1;margin-left:-2px}
 .acmore{margin-top:12px;font-size:13px}
+/* Recurring page: one line per bill. Its history, Edit and Remove are in its sheet; suggestions, stopped and removed items open from one row each */
+.rclist{margin-top:6px}
+.rcr{display:flex;align-items:center;gap:10px;min-height:46px;border-top:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .15s}
+.rcr:first-child{border-top:0}.rcr.still{cursor:default}.rcr:not(.still):active{opacity:.55}.rcr:not(.still):hover .rcn>span:first-child{color:var(--accent-d)}
+.rcn{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px}
+.rcn>span:first-child{font-weight:500;font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rcn .mute{flex:none;font-size:12.5px}
+.rcn.two{flex-direction:column;align-items:flex-start;gap:1px;padding:8px 0}.rcn.two>*{max-width:100%}.rcn.two .mute{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rcw{flex:none;font-size:13.5px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}.rcw.late{color:var(--warn);font-weight:600}
+.rcr>b{flex:none;min-width:76px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.rcr>.cnt{min-width:0;font-weight:500;color:var(--mute)}
+.rcr .acv{color:var(--line2);font-size:20px;line-height:1;margin-left:-2px}.rcr button{flex:none}
+.rcc,.rcf{display:none}
+#recMore{padding-top:4px;padding-bottom:4px}#recMore[hidden]{display:none}
+.rcact{display:flex;gap:8px;margin:12px 0 18px}.rcact button{flex:1;padding:11px}
+.rcback{background:none;border:0;padding:0 0 10px;color:var(--accent-d);font-weight:600;font-size:14px}
+#rcFind{width:100%;margin-bottom:4px}.rcall.find{min-height:60vh}
+@media (min-width:761px){.rcr{gap:16px}.rcc,.rcf{display:block;flex:none;width:170px;font-size:13.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rcf{width:120px}.rcn .rct{display:none}.rcw{width:84px}.rcr>b{min-width:96px}.rcr>.cnt{min-width:0}.rcact button{flex:0 0 auto;padding:9px 18px}}
 .acadd{display:block;width:100%;margin-top:14px;padding:11px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--accent-d);font-weight:600;font-size:14px;text-align:left;padding-left:0}
 .acset{gap:14px}.acset label:first-child{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.acset label .mute{font-size:12.5px;line-height:1.35}
 .acset input.acnick{flex:0 1 62%;min-width:0;font-size:16px;text-align:right;padding:7px 9px}
@@ -676,23 +692,19 @@ body.is-empty .askfab, body.no-ai .askfab, body.no-ai #askBtn{display:none!impor
   #p-budget:not(.editing) .brow{grid-template-columns:1fr}
   #p-budget.editing #budEdit{background:var(--brand);color:#fff;border-color:var(--brand)}
   /* tables become stacked rows */
-  #recTbl,#recSuggest,#invHoldings,#recTbl tbody,#recSuggest tbody,#invHoldings tbody{display:block;width:100%}
-  #recTbl tr:has(th),#recSuggest tr:has(th),#invHoldings tr:has(th){display:none}
-  #recTbl tr,#recSuggest tr,#invHoldings tr{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:3px;padding:12px 0;border-top:1px solid var(--line)}
-  #recTbl tr:nth-child(2),#recSuggest tr:nth-child(2),#invHoldings tr:nth-child(2){border-top:0}
-  #recTbl td,#recSuggest td,#invHoldings td{border:0;padding:0;white-space:normal}
-  #recTbl td:nth-child(1),#recSuggest td:nth-child(1),#invHoldings td:nth-child(1){order:1;width:calc(100% - 118px);font-weight:600;font-size:15px}
-  #recTbl td:nth-child(5),#recSuggest td:nth-child(4),#invHoldings td:nth-child(5){order:2;width:110px;text-align:right;font-weight:600;font-size:15px}
-  #recTbl td:nth-child(2),#recSuggest td:nth-child(2),#invHoldings td:nth-child(2),#invHoldings td:nth-child(6){display:none}
-  #recTbl td:nth-child(3),#recSuggest td:nth-child(3),#invHoldings td:nth-child(3){order:3;font-size:13px;color:var(--mute);text-align:left}
-  #recTbl td:nth-child(4){order:4;font-size:13px;color:var(--mute)}
-  #recTbl td:nth-child(4)::before{content:"· next "}#recTbl td:nth-child(4) div{display:inline}#recTbl td:nth-child(4) div::before{content:" ("}#recTbl td:nth-child(4) div::after{content:")"}
+  #invHoldings,#invHoldings tbody{display:block;width:100%}
+  #invHoldings tr:has(th){display:none}
+  #invHoldings tr{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:3px;padding:12px 0;border-top:1px solid var(--line)}
+  #invHoldings tr:nth-child(2){border-top:0}
+  #invHoldings td{border:0;padding:0;white-space:normal}
+  #invHoldings td:nth-child(1){order:1;width:calc(100% - 118px);font-weight:600;font-size:15px}
+  #invHoldings td:nth-child(5){order:2;width:110px;text-align:right;font-weight:600;font-size:15px}
+  #invHoldings td:nth-child(2),#invHoldings td:nth-child(6){display:none}
+  #invHoldings td:nth-child(3){order:3;font-size:13px;color:var(--mute);text-align:left}
   #invHoldings td:nth-child(3)::after{content:" shares @"}#invHoldings td:nth-child(4){order:4;font-size:13px;color:var(--mute)}
-  #recTbl td:nth-child(6),#recSuggest td:nth-child(5),#invHoldings td:nth-child(7){order:5;margin-left:auto;font-size:13px}
-  #recTbl td:only-child,#recSuggest td:only-child{width:100%;font-weight:400}
+  #invHoldings td:nth-child(7){order:5;margin-left:auto;font-size:13px}
   /* Trends: keep the category name in view while scrolling months */
   #catMonthTbl th:first-child,#catMonthTbl td:first-child{position:sticky;left:0;background:var(--card);z-index:1;box-shadow:6px 0 6px -6px rgba(28,25,23,.18)}
-  #recTbl .seen{display:none}
   #invHoldings td:nth-child(1) .mute{font-weight:400;font-size:13px}
   .chips{-webkit-mask-image:linear-gradient(to right,#000 82%,transparent);mask-image:linear-gradient(to right,#000 82%,transparent);padding-right:24px}
   /* Goals: progress first, numbers behind Edit */
@@ -1324,18 +1336,12 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
         <h2 style="margin:0">Subscriptions &amp; bills</h2><button id="addRecBtn" class="mini">+ Add one</button>
       </div>
-      <div class="mute explain" style="margin:8px 0 12px">Charges that repeat on a steady schedule. Tap a name to see its history, or edit and remove anything that is wrong.</div>
-      <div class="scroll"><table id="recTbl"></table></div>
+      <div class="mute explain" style="margin:8px 0 12px">Tap a bill to see its history, edit it or remove it.</div>
+      <div id="recTbl" class="rclist"></div>
     </div>
-    <div class="card" id="recStopCard" hidden><h2>Stopped <span class="hint">&mdash; not counted</span></h2>
-      <div class="mute explain" style="margin-bottom:10px">No charge in over a cycle. Any of these comes back if it charges again.</div>
-      <div class="scroll"><table id="recStopped"></table></div></div>
     <div class="card"><h2>Paychecks</h2>
-      <div class="scroll"><table id="payTbl"></table></div></div>
-    <div class="card"><h2>Might be recurring <span class="hint">&mdash; not counted above</span></h2>
-      <div class="mute explain" style="margin-bottom:10px">These repeat on a schedule but the amount moves around. Keep any that really is a bill.</div>
-      <div class="scroll"><table id="recSuggest"></table></div></div>
-    <div class="card"><h2>Removed</h2><div id="recHidden"></div></div>
+      <div id="payTbl" class="rclist"></div></div>
+    <div class="card" id="recMore" hidden></div>
   </div>
 
   <!-- ACCOUNTS -->
@@ -2227,15 +2233,17 @@ function bindRows(root) {
 function drillTx(title, sub, rowsFn, sort = "date") { S.drill = { title, sub, rowsFn, sort }; refreshDrill(true); }
 function refreshDrill(open) {
   const d = S.drill; if (!d) return;
+  if (d.sync && !d.sync()) return closeModal(); // the bill it shows is gone
   const list = [...d.rowsFn()].filter(t => t._k !== "split").sort(d.sort === "amt" ? (a, b) => Math.abs(b.amount) - Math.abs(a.amount) : (a, b) => a.date < b.date ? 1 : -1);
   const inc = incomeOf(list), sp = netSpend(list);
   const tot = [inc ? `in <b class="pos">${money2(inc)}</b>` : "", sp || !inc ? `spent <b style="color:var(--text)">${money2(sp)}</b>` : ""].filter(Boolean).join(" · ");
-  const body = `<div class="filters" style="justify-content:space-between"><span class="mute">${list.length} transaction${list.length === 1 ? "" : "s"} · ${tot}</span>
+  const body = `${d.head ? d.head() : ""}<div class="filters" style="justify-content:space-between"><span class="mute">${list.length} transaction${list.length === 1 ? "" : "s"} · ${tot}</span>
       <span class="seg"><button data-s="date" class="${d.sort === "date" ? "on" : ""}">By date</button><button data-s="amt" class="${d.sort === "amt" ? "on" : ""}">By amount</button></span></div>
     ${list.length ? `<div class="txlist">${list.map(t => txRowHTML(t, { date: true })).join("")}</div>` : `<div class="empty">Nothing here.</div>`}
 `;
   if (open || !$("modal").classList.contains("hidden")) openModal(d.title, d.sub, body);
   $("mBody").querySelectorAll("[data-s]").forEach(b => b.onclick = () => { d.sort = b.dataset.s; refreshDrill(); });
+  if (d.bind) d.bind();
   bindRows($("mBody"));
 }
 
@@ -4382,13 +4390,73 @@ function recEditor(r) {
   if ($("rReset")) $("rReset").onclick = async () => { closeLayer("sheet"); await dropRule(r.ruleKey); toast("Reset to detected values"); };
   $("rCancel").onclick = () => closeLayer("sheet");
 }
-function merchantHistory(r) {
-  const keys = new Set([r.name.trim().toLowerCase(), ...(r.names || [])]);
-  drillTx(r.name, `${r.cadLabel} · about ${money2(r.amount)} each time`, () => S.tx.filter(t => isSpendish(t) && (keys.has(lowName(t)) || keys.has(tname(t).toLowerCase()))));
+/** Next due in a row: "Jan 3", "Today", or the month and year when it's most of a year away. */
+const recDay = d => !d ? "–" : d === todayISO() ? "Today" : new Date(d + "T12:00:00").toLocaleString("en-US", dnum(d) - dnum(todayISO()) > 330 ? { month: "short", year: "numeric" } : { month: "short", day: "numeric" });
+const tapRow = (el, fn) => { el.onclick = fn; el.onkeydown = e => { if (e.target === el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); fn(); } }; };
+/** One item's sheet: when it's due, what you can do with it, and every charge behind it. from = the list it was opened from. */
+function recDetail(key, from) {
+  let r = null, kind = "";
+  const sync = () => {
+    const L = recurringList(); r = null;
+    for (const k of ["live", "maybe", "stopped"]) { const x = L[k].find(y => y.key === key); if (x) { r = x; kind = k; break; } }
+    if (!r || !S.drill) return false;
+    S.drill.title = r.name; S.drill.sub = `${r.cadLabel} · about ${money2(r.amount)} each time${r.manual ? " · added by you" : r.edited ? " · edited by you" : ""}`;
+    return true;
+  };
+  const line = (k, v) => `<div class="rowline"><span class="mute">${k}</span><span>${v}</span></div>`;
+  const head = () => (from ? `<button class="rcback" id="rcBack">‹ ${REC_LISTS[from]}</button>` : "")
+    + (kind === "stopped" ? line("Last charged", esc(shortDate(r.last)))
+      : line("Next due", r.lateSince ? `<span class="pill warn">Late</span> was due ${esc(shortDate(r.lateSince))}` : r.next ? `${esc(shortDate(r.next))} <span class="mute">${inDays(r.next)}</span>` : "–"))
+    + line("Category", esc(pretty(r.cat)))
+    + (kind === "live" ? `<div class="rcact"><button id="rcEdit">Edit</button><button id="rcDel">Remove</button></div>`
+      : kind === "maybe" ? `<div class="rcact"><button class="primary" id="rcKeep">Keep</button><button id="rcNo">Not a bill</button></div>` : `<div style="height:14px"></div>`);
+  const bind = () => {
+    if ($("rcBack")) $("rcBack").onclick = () => recList(from);
+    if ($("rcEdit")) $("rcEdit").onclick = () => recEditor(r);
+    if ($("rcDel")) $("rcDel").onclick = () => { closeModal(); recRemove(r); };
+    if ($("rcKeep")) $("rcKeep").onclick = () => { const x = r; recList("maybe"); recKeep(x); };
+    if ($("rcNo")) $("rcNo").onclick = () => { const x = r; recList("maybe"); recRemove(x); };
+  };
+  S.drill = { sort: "date", rec: true, sync, head, bind, rowsFn: () => { const keys = new Set([r.name.trim().toLowerCase(), ...(r.names || [])]); return S.tx.filter(t => isSpendish(t) && (keys.has(lowName(t)) || keys.has(tname(t).toLowerCase()))); } };
+  refreshDrill(true);
+}
+const recKeep = r => saveRule({ match_key: r.key, status: "confirmed", display_name: r.name, amount: r.amount, cadence_days: r.cadence, next_date: r.next, category: r.cat });
+/** Take an item off the list, with a way straight back. One you added yourself is deleted; a detected one goes to Removed. */
+async function recRemove(r) {
+  const key = r.manual ? r.key : r.mkey, was = S.rules.find(x => x.match_key === key), now = () => S.rules.find(x => x.match_key === key);
+  if (r.manual) await dropRule(key); else await saveRule({ match_key: key, status: "ignored", display_name: r.name, amount: r.amount, category: r.cat });
+  if (r.manual ? now() : !now() || now().status !== "ignored") return; // it didn't save; the error is already showing
+  toast(`${r.name} removed`, false, { label: "Undo", fn: () => { if (!was) return dropRule(key);
+    const { match_key, status, display_name, amount, cadence_days, next_date, category } = was;
+    saveRule({ match_key, status, display_name, amount, cadence_days, next_date, category }); } });
+}
+/** The lists that used to run down the page: each opens from its own row. */
+const REC_LISTS = { maybe: "Might be recurring", stopped: "Stopped", hidden: "Removed" };
+const REC_SUBS = { maybe: "These repeat, but the amount moves around. Keep any that really is a bill.", stopped: "No charge in over a cycle. Any of these comes back if it charges again.", hidden: "Not counted as bills." };
+function recList(kind) {
+  S.drill = null; const n = recurringList()[kind].length;
+  openModal(REC_LISTS[kind], REC_SUBS[kind], `${n > 10 ? `<input type="search" id="rcFind" placeholder="Find one" aria-label="Find one" autocomplete="off">` : ""}<div class="rcall${n > 10 ? " find" : ""}" id="rcAll" data-kind="${kind}"></div>`);
+  if ($("rcFind")) $("rcFind").oninput = fillRecList;
+  fillRecList();
+}
+function fillRecList() {
+  const box = $("rcAll"); if (!box) return;
+  const kind = box.dataset.kind, q = $("rcFind") ? $("rcFind").value.trim().toLowerCase() : "", all = recurringList()[kind];
+  const list = all.filter(r => !q || r.name.toLowerCase().includes(q));
+  if (kind === "hidden") list.sort((a, b) => a.name.localeCompare(b.name));
+  const name = (r, sub) => `<span class="rcn two"><span>${esc(r.name)}</span><span class="mute">${sub}</span></span>`;
+  box.innerHTML = list.length ? list.map((r, i) => kind === "hidden"
+    ? `<div class="rcr still"><span class="rcn"><span>${esc(r.name)}</span><span class="mute">${r.amount ? money2(r.amount) : ""}</span></span><button class="mini back" data-i="${i}">Put back</button></div>`
+    : `<div class="rcr" data-i="${i}" role="button" tabindex="0">${name(r, kind === "maybe" ? `${esc(r.cadLabel)} · seen ${r.n}×` : `Last charged ${esc(shortDate(r.last))}`)}<b>${money2(r.amount)}</b>${kind === "maybe" ? `<button class="mini keep" data-i="${i}">Keep</button><button class="mini no" data-i="${i}" title="Never suggest this" aria-label="Never suggest this">&times;</button>` : `<span class="acv" aria-hidden="true">›</span>`}</div>`).join("")
+    : `<div class="mute" style="padding:14px 0">${q ? "Nothing matches." : "Nothing here now."}</div>`;
+  const on = (sel, fn) => box.querySelectorAll(sel).forEach(b => b.onclick = e => { e.stopPropagation(); fn(list[b.dataset.i]); });
+  box.querySelectorAll(".rcr[role]").forEach(el => tapRow(el, () => recDetail(list[el.dataset.i].key, kind)));
+  on(".back", async r => { const k = ignoredKeyFor(r); await dropRule(k); if (!S.rules.some(x => x.match_key === k)) toast(`${r.name} put back`); });
+  on(".keep", recKeep); on(".no", recRemove);
 }
 function renderRecurring() {
   renderPaychecks();
-  const { live, maybe, hidden, stopped } = recurringList();
+  const L = recurringList(), { live, maybe } = L;
   const today = todayISO(), in30 = dstr(dnum(today) + 30);
   countTo($("rTotal"), live.reduce((s, r) => s + perMonth(r), 0));
   $("rTotalSub").textContent = live.some(r => r.cadence !== 30) ? "weekly and yearly items converted to a monthly figure" : "";
@@ -4396,37 +4464,18 @@ function renderRecurring() {
   // every occurrence in the next 30 days, so a weekly bill counts about four times
   let soon = 0; live.forEach(r => { if (!r.next) return; let d = r.next, g = 0; while (d <= in30 && g++ < 40) { if (d >= today) soon += r.amount; d = nextAfter(d, r.cadence); } });
   countTo($("rSoon"), soon);
-  $("recTbl").innerHTML = live.length ? `<tr><th>Name</th><th>Category</th><th>How often</th><th>Next due</th><th class="num">Amount</th><th></th></tr>` +
-    live.map((r, i) => `<tr data-i="${i}"><td class="tap lnk">${esc(r.name)} ${r.manual ? '<span class="pill">added</span>' : r.edited ? '<span class="pill ok">edited</span>' : ""}</td>
-      <td class="mute">${esc(pretty(r.cat))}</td><td class="mute">${esc(r.cadLabel)}${r.n ? `<span class="seen"> · seen ${r.n}×</span>` : ""}</td>
-      <td style="white-space:nowrap">${r.lateSince ? `<span class="pill warn">Late</span><div class="mute">was due ${esc(shortDate(r.lateSince))}</div>` : r.next ? `${esc(shortDate(r.next))}<div class="mute">${inDays(r.next)}</div>` : '<span class="mute">–</span>'}</td><td class="num">${money2(r.amount)}</td>
-      <td class="num" style="white-space:nowrap"><button class="mini edit" data-i="${i}">Edit</button> <button class="mini del" data-i="${i}" title="Not a recurring charge">&times;</button></td></tr>`).join("")
-    : `<tr><td class="mute">Nothing tracked yet. Add one, or keep a suggestion below.</td></tr>`;
-  $("recTbl").querySelectorAll(".lnk").forEach(td => td.onclick = () => merchantHistory(live[td.parentElement.dataset.i]));
-  $("recTbl").querySelectorAll(".edit").forEach(b => b.onclick = () => recEditor(live[b.dataset.i]));
-  $("recTbl").querySelectorAll(".del").forEach(b => b.onclick = () => {
-    const r = live[b.dataset.i];
-    if (r.manual) return dropRule(r.key);
-    saveRule({ match_key: r.mkey, status: "ignored", display_name: r.name, amount: r.amount, category: r.cat });
-  });
-  $("recSuggest").innerHTML = maybe.length ? `<tr><th>Name</th><th>Category</th><th>Pattern</th><th class="num">Typical</th><th></th></tr>` +
-    maybe.slice(0, 12).map((r, i) => `<tr data-i="${i}"><td class="tap lnk2">${esc(r.name)}</td><td class="mute">${esc(pretty(r.cat))}</td>
-      <td class="mute">${esc(r.cadLabel)} · seen ${r.n}×</td><td class="num">${money2(r.amount)}</td>
-      <td class="num" style="white-space:nowrap"><button class="mini keep" data-i="${i}">Keep</button> <button class="mini no" data-i="${i}" title="Never suggest this">&times;</button></td></tr>`).join("")
-    : `<tr><td class="mute">Nothing on the fence right now.</td></tr>`;
-  $("recSuggest").querySelectorAll(".lnk2").forEach(td => td.onclick = () => merchantHistory(maybe[td.parentElement.dataset.i]));
-  $("recSuggest").querySelectorAll(".keep").forEach(b => { const r = maybe[b.dataset.i];
-    b.onclick = () => saveRule({ match_key: r.key, status: "confirmed", display_name: r.name, amount: r.amount, cadence_days: r.cadence, next_date: r.next, category: r.cat }); });
-  $("recSuggest").querySelectorAll(".no").forEach(b => { const r = maybe[b.dataset.i];
-    b.onclick = () => saveRule({ match_key: r.mkey, status: "ignored", display_name: r.name, amount: r.amount, category: r.cat }); });
-  $("recStopCard").hidden = !stopped.length;
-  $("recStopped").innerHTML = stopped.map((r, i) => `<tr data-i="${i}"><td class="tap lnk3">${esc(r.name)}</td><td class="mute">Last charged ${esc(shortDate(r.last))}</td><td class="num">${money2(r.amount)}</td></tr>`).join("");
-  $("recStopped").querySelectorAll(".lnk3").forEach(td => td.onclick = () => merchantHistory(stopped[td.parentElement.dataset.i]));
-  $("recHidden").innerHTML = hidden.length
-    ? hidden.map(r => `<div class="rowline"><span>${esc(r.name)} <span class="mute">${r.amount ? money2(r.amount) : ""}</span></span>
-        <button class="mini back" data-k="${esc(ignoredKeyFor(r))}">Put back</button></div>`).join("")
-    : `<div class="mute">Nothing removed.</div>`;
-  $("recHidden").querySelectorAll(".back").forEach(b => b.onclick = () => dropRule(b.dataset.k));
+  // one line per bill: name, next due, amount. How often shows on the phone only when it isn't monthly.
+  $("recTbl").innerHTML = live.length ? live.map((r, i) => `<div class="rcr" data-i="${i}" role="button" tabindex="0"><span class="rcn"><span>${esc(r.name)}</span>${r.cadence !== 30 ? `<span class="mute rct">${esc(r.cadLabel.toLowerCase())}</span>` : ""}</span>
+      <span class="rcc">${esc(pretty(r.cat))}</span><span class="rcf">${esc(r.cadLabel)}</span><span class="rcw${r.lateSince ? " late" : ""}">${r.lateSince ? "Late" : esc(recDay(r.next))}</span><b>${money2(r.amount)}</b><span class="acv" aria-hidden="true">›</span></div>`).join("")
+    : `<div class="mute">Nothing tracked yet. Add one${maybe.length ? ", or keep one from Might be recurring below" : ""}.</div>`;
+  $("recTbl").querySelectorAll(".rcr").forEach(el => tapRow(el, () => recDetail(live[el.dataset.i].key)));
+  clampList($("recTbl"), 15, "bills");
+  const more = Object.keys(REC_LISTS).filter(k => L[k].length);
+  $("recMore").hidden = !more.length;
+  $("recMore").innerHTML = more.map(k => `<div class="rcr" data-k="${k}" role="button" tabindex="0"><span class="rcn"><span>${REC_LISTS[k]}</span></span><b class="cnt">${L[k].length}</b><span class="acv" aria-hidden="true">›</span></div>`).join("");
+  $("recMore").querySelectorAll(".rcr").forEach(el => tapRow(el, () => recList(el.dataset.k)));
+  // an open sheet follows the change
+  if (S.drill && S.drill.rec) refreshDrill(); else fillRecList();
 }
 function ignoredKeyFor(r) { const ign = new Set(S.rules.filter(x => x.status === "ignored").map(x => x.match_key)); return ign.has(r.mkey) ? r.mkey : r.key; }
 $("addRecBtn").onclick = () => recEditor(null);
@@ -4534,12 +4583,10 @@ function payEditor(key) {
 /** Recurring tab: each paycheck with how often it comes and the next payday. */
 function renderPaychecks() {
   const el = $("payTbl"); if (!el) return; const st = incomeStreams();
-  el.innerHTML = st.length ? `<tr><th>Name</th><th>How often</th><th>Next payday</th><th class="num">Amount</th><th></th></tr>` +
-    st.map(x => `<tr><td>${esc(x.name)} ${x.own ? '<span class="pill ok">set</span>' : ""}</td><td class="mute">${esc(schedText(x.sched))}</td>
-      <td style="white-space:nowrap">${esc(shortDate(x.next))}<div class="mute">${inDays(x.next)}</div></td><td class="num">${money2(x.amount)}</td>
-      <td class="num"><button class="mini" data-pk="${esc(x.key)}">Edit</button></td></tr>`).join("")
-    : `<tr><td class="mute">Paychecks show here once Headroom sees two from the same place.</td></tr>`;
-  el.querySelectorAll("[data-pk]").forEach(b => b.onclick = () => payEditor(b.dataset.pk));
+  el.innerHTML = st.length ? st.map((x, i) => `<div class="rcr" data-i="${i}" role="button" tabindex="0"><span class="rcn two"><span>${esc(x.name)}</span><span class="mute">${esc(schedText(x.sched))}${x.own ? " · set by you" : ""}</span></span>
+      <span class="rcw">${esc(recDay(x.next))}</span><b>${money2(x.amount)}</b><span class="acv" aria-hidden="true">›</span></div>`).join("")
+    : `<div class="mute">Paychecks show here once Headroom sees two from the same place.</div>`;
+  el.querySelectorAll(".rcr").forEach(r => tapRow(r, () => payEditor(st[r.dataset.i].key)));
 }
 function expectedIncome() {
   const st = incomeStreams(); if (st.length) return st.reduce((s, x) => s + x.monthly, 0);
