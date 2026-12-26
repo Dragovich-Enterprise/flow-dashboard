@@ -1449,6 +1449,7 @@ html.dark #bnav{background:rgba(14,21,19,.8)}
       <div class="optrow" id="mfaRow"></div>
       <div class="optrow"><div><div class="t" data-bio>Ask for Face ID when opening the app</div><div class="d" data-bio>Locks Headroom on this device after 5 minutes away. Needs Face ID sign-in set up.</div></div><label class="sw"><input type="checkbox" id="lockOpt"><span></span></label></div>
       <div class="optrow"><div><div class="t">Privacy policy</div><div class="d">What Headroom keeps about you, who helps run it, and how to delete it.</div></div><a class="mini btnlink" href="privacy.html">Read</a></div>
+      <div class="optrow" id="useRow" hidden><div><div class="t">Count how I use Headroom</div><div class="d" id="useTxt">Which screens and buttons, never balances, transactions or anything you type. Turning this off erases what was counted.</div></div><label class="sw"><input type="checkbox" id="useOpt"><span></span></label></div>
     </div>
     <div class="card dz"><h2>Start over</h2>
       <div class="optrow" style="border-top:0"><div><div class="t">Reset &amp; re-link all banks</div><div class="d">Disconnects your banks and clears synced and imported transactions. Budgets and goals stay.</div></div><button id="resetBtn" class="mini danger">Reset</button></div>
@@ -1846,7 +1847,7 @@ $("forgot").onclick = async () => {
   $("err").textContent = error ? authMsg(error) : "Check your email for a link to set a new password.";
 };
 /** Sign out and leave nothing of this person's behind on the device (the next person may share the phone). */
-const PERSONAL_KEYS = ["hr_chat", "hr_chats", "plaid_link_token", "plaid_link_item", "hr_lock", "hr_pk_offered", "hr_slide", "hr_hist_hide", "hr_recap_seen", "hr_invhist", "hr_inv_range", "hr_gi_hide", "hr_uptab", "hr_pack_sig"];
+const PERSONAL_KEYS = ["hr_chat", "hr_chats", "plaid_link_token", "plaid_link_item", "hr_lock", "hr_pk_offered", "hr_slide", "hr_hist_hide", "hr_recap_seen", "hr_invhist", "hr_inv_range", "hr_gi_hide", "hr_uptab", "hr_pack_sig", "hr_use"];
 function forgetLocal() { PERSONAL_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); }
 const signOut = async () => {
   try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); const sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
@@ -2384,7 +2385,7 @@ function addTx() {
     closeLayer("sheet"); renderAll(); toast("Added");
   };
 }
-$("fab").onclick = addTx; $("addTxD").onclick = addTx;
+$("fab").onclick = () => addTx(); $("addTxD").onclick = () => addTx();
 
 // ---------- month helpers ----------
 const monthTx = m => S.tx.filter(x => x.date.startsWith(m));
@@ -2491,7 +2492,7 @@ function renderAcSum() {
     S._acOpen.has(k) ? S._acOpen.delete(k) : S._acOpen.add(k); renderAcSum(); });
   $("acSum").querySelectorAll(".asub [data-id]").forEach(d => d.onclick = () => acctDetail(d.dataset.id));
   $("acSum").querySelectorAll(".asub [data-go]").forEach(d => d.onclick = () => go(d.dataset.go));
-  $("acSync").onclick = doSync; $("acAdd").onclick = addAccountMenu; bindReconnect($("acSum"));
+  $("acSync").onclick = doSync; $("acAdd").onclick = () => addAccountMenu(); bindReconnect($("acSum"));
 }
 $("paceFoot").onclick = () => openIncome();
 
@@ -3658,7 +3659,7 @@ function showLeftOut() {
     `<div class="empty">Everything in these dates is counted.</div>`);
   bindRows($("mBody"));
 }
-$("showOut").onclick = showLeftOut;
+$("showOut").onclick = () => showLeftOut();
 $("savSetB").onclick = () => openSavSetup();
 
 function renderOverview() {
@@ -3708,7 +3709,7 @@ $("cardSpent").onclick = () => drillTx("Everything you spent", rangeSub(), () =>
 $("cardFlow").onclick = () => drillTx("Money in and out", rangeSub(), () => rangeTx().filter(t => isSpendish(t) || isIncome(t)));
 $("cardNet").onclick = $("nwFoot").onclick = netWorthBreakdown;
 $("nwFoot").onkeydown = e => { if (e.key === "Enter") netWorthBreakdown(); };
-$("addManual").onclick = addAccountMenu;
+$("addManual").onclick = () => addAccountMenu();
 
 /** Phone chart headlines are rewritten for each day as a finger slides along the chart. So the text doesn't shift as a number
  *  gains or loses a digit, each piece keeps the width of its widest version across the whole range shown. Digits all take one
@@ -4778,7 +4779,7 @@ function renderForecast() {
     : dip ? `Checking could dip under ${money(lim)} around ${esc(shortDate(F.low.d))}${F.nextPay && F.nextPay.d > F.low.d ? `, before payday` : ""}${atT}. <a class="link" id="fcMore">Why?</a>`
     : `Checking stays above ${money(lim)} for the next 30 days${atT}. <a class="link" id="fcMore">${F.target != null ? "Adjust" : "Try a daily amount"}</a>`;
   $("fcMore").onclick = e => { e.stopPropagation(); openForecast(); };
-  el.onclick = openForecast;
+  el.onclick = () => openForecast();
   const dk = document.documentElement.classList.contains("dark"), line = dk ? "#2DD4BF" : "#0D9488";
   chart("cFc", { type: "line", data: { labels: F.pts.map(p => shortDate(p.d)), datasets: [
       { data: F.pts.map(p => Math.round(p.v)), borderColor: line, backgroundColor: fadeHex(line, .12), fill: true, borderWidth: 2, pointRadius: F.pts.map(p => p.d === F.low.d ? 4 : 0), pointBackgroundColor: neg || dip ? CC().bad : line, tension: .25 },
@@ -5401,7 +5402,7 @@ function renderInsights() {
   $("insCount").textContent = n > 1 ? n : "";
   $("insAll").hidden = n < 2; $("insAll").textContent = `See all ${n}`;
 }
-$("insAll").onclick = openInsights;
+$("insAll").onclick = () => openInsights();
 /** Every insight in one list, with its buttons. */
 function openInsights() {
   const { items, acts } = insightItems();
@@ -5662,7 +5663,7 @@ function removeBudgetCat(cat) {
     S.filterSig = null; renderAll(); toast("Category deleted");
   };
 }
-$("applyAll").onclick = openBudgetSetup;
+$("applyAll").onclick = () => openBudgetSetup();
 $("addBud").onclick = () => {
   const have = new Set(S.budgets.map(b => b.category));
   const opts = pickCats().filter(c => !have.has(c) && !["INCOME", "TRANSFER_IN", "TRANSFER_OUT", "OTHER"].includes(c));
@@ -6916,7 +6917,7 @@ function editCategory(c) {
     if (await saveSetting("custom_categories", customCats().filter(x => x !== c))) { S.filterSig = null; closeModal(); renderAll(); toast("Category removed"); }
   };
 }
-$("budSetup").onclick = openBudgetSetup;
+$("budSetup").onclick = () => openBudgetSetup();
 $("addTag").onclick = () => editTag(null);
 $("optInTr").onchange = async () => { if (await saveSetting("income_transfers", $("optInTr").checked)) { renderAll(); toast($("optInTr").checked ? "Outside money now counts as income" : "Only paychecks count as income"); } };
 $("addCat").onclick = async () => { const n = $("newCat").value.trim(); if (!n) return; if (allCats().some(c => pretty(c).toLowerCase() === n.toLowerCase())) return toast("That category already exists", true);
@@ -7519,6 +7520,122 @@ async function renderFaceId() {
 }
 $("pkAdd").onclick = setupFaceId;
 $("lockOpt").onchange = () => { if ($("lockOpt").checked && !pkSupported()) { $("lockOpt").checked = false; return; } store.set("hr_lock", $("lockOpt").checked); toast($("lockOpt").checked ? `Headroom will ask for ${BIO} when you open it` : "App lock off"); };
+// ---------- usage test: which screens and buttons get used, for two weeks, only for people who said yes ----------
+// Only the code names below are ever sent, with a time: never what's written on the screen, an amount, a merchant or an account.
+// Everything here is on the side: it never waits, never shows an error, and if any of it fails the app carries on the same.
+const USE_SHEETS = { openReview: "review", openRecap: "recap", openYear: "year", openPlan: "plan", openIncome: "income", openInsights: "insights", openForecast: "forecast",
+  openBudgetSetup: "budget_setup", openRollover: "rollover", openBudHistory: "budget_history", removeBudgetCat: "budget_remove", openTag: "tag", editTag: "tag_edit", bulkTag: "tag_many",
+  openInvAcct: "invest_account", openSav: "saved", openSavSetup: "saved_setup", openChat: "ask", openSplit: "split", editTx: "tx_edit", addTx: "tx_add", drillTx: "tx_list",
+  showLeftOut: "left_out", netWorthBreakdown: "net_worth", recEditor: "bill_edit", recDetail: "bill", recList: "bill_list", payEditor: "paycheck", acctDetail: "account",
+  editManual: "account_manual", addAccountMenu: "account_add", editCategory: "category", startLink: "bank_connect", startReconnect: "bank_reconnect" };
+const USE_HOME = { leftCard: "home_left", recapCard: "home_recap", homeSetup: "home_setup", histCard: "home_history", acSum: "home_accounts", homeSum: "home_summary", insWrap: "home_insights",
+  savCard: "home_saved", goalCard: "home_goals", invCard: "home_invest", aiCard: "home_review", upCard: "home_upcoming", fcCard: "home_forecast", welcome: "home_welcome", installHint: "home_install" };
+const USE_CHARTS = ["home_pace", "home_networth", "home_categories", "home_trend"];
+const USE_TAPS = { ...USE_HOME, bnav: "menu", syncBtn: "refresh", rangeBtn: "dates", rPrev: "dates", rNext: "dates", askBtn: "ask", askFab: "ask", chatSend: "ask_send",
+  fSearch: "search", fToggle: "filters", fCat: "filters", fAcct: "filters", fTag: "filters", fSort: "filters", fKind: "filters", selBtn: "select", csvBtn: "export", moreBtn: "show_more",
+  impBtn: "import", catList: "category", ruleCard: "rules", notifCard: "alerts", aiSet: "ai_settings", lookSet: "look", hideAmt: "hide_amounts" };
+const USE_KEY = "usage_count", USE_AWAY = 10 * 60e3;   // the setting that holds a person's yes or no; away this long counts as a new visit
+const use = { on: null, ends: 0, asked: false, q: [], visit: null, last: 0, t: 0, prev: "", seen: new Set(), busy: false, look() {} };
+const useYes = () => S.settings[USE_KEY] === true && use.on !== false;
+/** Note one thing. A visit starts by itself: the first thing noted, or coming back after ten minutes ("start" and "back" only make sure of that). */
+function useNote(kind, name) {
+  try {
+    if (!useYes()) return;
+    const now = Date.now();
+    if (!use.visit) { const v = store.get("hr_use"); if (v && v.id && now - v.last < USE_AWAY) { use.visit = v.id; use.last = v.last; } }
+    let fresh = false;
+    if (!use.visit || now - use.last > (kind === "start" || kind === "back" ? 1 : 3) * USE_AWAY) {   // reading without tapping for a while isn't leaving
+      fresh = true; use.visit = crypto.randomUUID(); use.seen.clear(); use.prev = "";
+      usePush("open", standalone() ? "app" : "browser"); usePush("screen", S.tab); use.look();
+    }
+    use.last = now; store.set("hr_use", { id: use.visit, last: now });
+    if (kind === "start" || (kind === "back" && fresh)) return;
+    if ((kind === "screen" || kind === "sheet") && use.prev === kind + name) return;   // the same page drawn again
+    if (kind === "screen" || kind === "sheet" || kind === "tap") use.prev = kind + name;
+    usePush(kind, name);
+  } catch (e) {}
+}
+function usePush(kind, name) {
+  use.t = Math.max(use.t + 1, Date.now());   // the time, nudged so no two notes share one: with the visit it's the note's own number
+  if (kind === "screen") use.prev = kind + name;
+  if (use.q.length < 400) use.q.push({ visit: use.visit, at_ms: use.t, kind, name, form: isMobile() ? "phone" : "computer" });
+}
+/** Send what's waiting. Going away uses the sign-in already on the device, because the page may stop at any moment. */
+async function useSend(leaving) {
+  if (use.busy || !use.q.length || !S.loaded || !S.user || (use.on === null && useYes())) return;
+  if (!useYes()) { use.q = []; return; }
+  use.busy = true; const part = use.q.slice(0, 100);
+  try {
+    let tok; if (leaving) tok = (JSON.parse(localStorage.getItem(AUTH_KEY)) || {}).access_token; else { const { data } = await db.auth.getSession(); tok = data.session && data.session.access_token; }
+    if (tok) {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/usage_events?on_conflict=user_id,visit,at_ms`, { method: "POST", keepalive: true, body: JSON.stringify(part),
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + tok, Prefer: "return=minimal,resolution=ignore-duplicates" } });
+      if (r.ok) use.q.splice(0, part.length);
+      else if (r.status !== 401 && r.status < 500) { use.on = false; use.q = []; }   // the two weeks are over, or the server doesn't know about the test: stop until the next open
+    }
+  } catch (e) {}   // no connection: they stay in line and go with the next batch
+  use.busy = false;
+}
+/** After the data is in: is the test on, has this person answered, and if not, ask once. */
+async function useStart() {
+  if (use.on !== null || use.asked || !S.loaded || S.loadFailed || !S.user) return;
+  use.asked = true; const { data, error } = await db.from("usage_test").select("ends_at").eq("id", 1).maybeSingle(); use.asked = false;
+  if (error && !error.code) return;   // no connection: look again after the next load
+  use.ends = data ? Date.parse(data.ends_at) : 0; use.on = use.ends > Date.now();
+  renderUse(); if (!use.on) { use.q = []; return; }
+  if (S.settings[USE_KEY] === true) useNote("start");
+  else if (S.settings[USE_KEY] === undefined && S.accts.length) setTimeout(useAsk, 2500);
+}
+const useDay = () => new Date(use.ends).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+async function useAsk(n = 0) {
+  if (S.settings[USE_KEY] !== undefined || use.on !== true) return;
+  // wait for a quiet moment, never on top of something being read or typed
+  if (document.hidden || busy() || askDone || !$("lock").classList.contains("hidden")) { if (n < 20) setTimeout(() => useAsk(n + 1), 15e3); return; }
+  const yes = await ask(`Can Headroom count which screens and buttons you use until ${useDay()}? It helps Isaac make the app easier to use. It never records balances, transactions or anything you type. You can turn it off in Settings.`, { yes: "Yes, count it", no: "No thanks" });
+  await useSet(yes);
+}
+async function useSet(yes) {
+  const had = S.settings[USE_KEY] === true;
+  if (await saveSetting(USE_KEY, yes)) {
+    if (yes) { useNote("start"); use.look(); }
+    else { use.q = []; use.visit = null; try { localStorage.removeItem("hr_use"); } catch (e) {}
+      if (had) { for (let i = 0; use.busy && i < 20; i++) await new Promise(r => setTimeout(r, 200));
+        const { error } = await db.from("usage_events").delete().eq("user_id", S.user.id);
+        toast(error ? "Counting is off, but what was counted couldn't be erased just now. Turn it on and off again to retry." : "Off, and what was counted is erased", !!error); } }
+  }
+  renderUse();
+}
+function renderUse() { const r = $("useRow"); if (!r) return; r.hidden = !use.on && S.settings[USE_KEY] !== true; $("useOpt").checked = S.settings[USE_KEY] === true;
+  if (use.ends) $("useTxt").textContent = `Until ${useDay()}: which screens and buttons, never balances, transactions or anything you type. Turning this off erases what was counted.`; }
+try {
+  $("useOpt").onchange = () => useSet($("useOpt").checked);
+  const after = (f, then) => { const o = window[f]; window[f] = async function () { const r = await o.apply(this, arguments); try { then(); } catch (e) {} return r; }; };
+  const before = (f, first) => { const o = window[f]; window[f] = function () { try { first.apply(null, arguments); } catch (e) {} return o.apply(this, arguments); }; };
+  after("paintCache", () => { if (S.painted) useNote("start"); });
+  after("load", () => { useStart().catch(() => {}); });
+  before("go", t => { if (t === "more") useNote("sheet", "more"); else if (TITLES[t] || t === "overview") useNote("screen", t); });
+  before("openHomeCard", id => { if (HOME_SHEETS[id]) useNote("sheet", USE_HOME[id]); });
+  Object.entries(USE_SHEETS).forEach(([f, name]) => before(f, () => useNote("sheet", name)));
+  // a tap: which part of the app it was in, and whether that spot does anything ("miss" is a tap on something that doesn't)
+  document.addEventListener("click", e => { try {
+    if (!e.isTrusted || !useYes() || !(e.target instanceof Element)) return;
+    let name = "", on = false; for (let el = e.target; el && el !== document.body; el = el.parentElement) {
+      on = on || !!el.onclick; if (name) continue;
+      if (el.classList.contains("hsr") && USE_HOME[el.dataset.hc]) { name = USE_HOME[el.dataset.hc]; continue; }
+      if (el.classList.contains("tab")) { name = "menu"; continue; }
+      const i = SLIDES.findIndex(x => x.card === el); if (i >= 0) { name = USE_CHARTS[i]; continue; }
+      if (Object.hasOwn(USE_TAPS, el.id)) name = USE_TAPS[el.id]; }
+    const live = on || e.target.classList.contains("layer") || e.target.closest("button,a,input,select,textarea,label,summary,canvas,[role=button]") || getComputedStyle(e.target).cursor === "pointer";
+    useNote(live ? "tap" : "miss", name || "other");
+  } catch (x) {} }, true);
+  // Home: which parts were on screen for a second or more, once per visit, since many people read without tapping
+  if ("IntersectionObserver" in window) { const wait = new Map(), io = new IntersectionObserver(list => list.forEach(x => { const n = x.target._use; clearTimeout(wait.get(n));
+      if (x.isIntersecting && !use.seen.has(n)) wait.set(n, setTimeout(() => { if (document.hidden || S.tab !== "overview" || S._homeCard || busy() || !useYes()) return; useNote("seen", n); use.seen.add(n); }, 1000)); }), { threshold: .5 });
+    const all = [...Object.entries(USE_HOME).map(([id, n]) => [$(id), n]), ...SLIDES.map((x, i) => [x.card, USE_CHARTS[i]])].filter(x => x[0]);
+    all.forEach(([el, n]) => el._use = n); use.look = () => all.forEach(([el]) => { io.unobserve(el); io.observe(el); }); }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { if (use.visit) { useNote("leave", S.tab); useSend(true); } } else useNote("back", S.tab); });
+  setInterval(() => useSend(), 20e3);
+} catch (e) {}
 boot();
 </script>
 </body>

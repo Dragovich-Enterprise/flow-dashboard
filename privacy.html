@@ -33,7 +33,7 @@ html.dark mark.blank{background:#422006;color:#FCD34D}
 <div class="logo"><span>Head</span>room</div>
 <h1>Privacy policy</h1>
 <div class="card">
-<p><b>Effective date:</b> December 12, 2026</p>
+<p><b>Effective date:</b> December 26, 2026</p>
 <p>Headroom is a personal budgeting app run by Isaac Dragovich as an individual, not a company. It's invite-only: I share it with family and a few friends. This page explains what Headroom keeps about you, why, who helps run it, and how to delete it. Questions go to me directly, or by email at imdragovich@gmail.com.</p>
 <h2>What Headroom collects</h2>
 <ul>
@@ -43,8 +43,9 @@ html.dark mark.blank{background:#422006;color:#FCD34D}
 <li><b>Assistant chats.</b> Questions you ask Headroom's assistant and its answers, saved so you can come back to them, and the weekly reviews it writes for you. Files you attach to a question are sent with that question and aren't kept after the answer is written; only their names stay with the chat.</li>
 <li><b>Alerts.</b> If you turn on notifications: your device's push address and browser type, and a log of which alerts were sent so you don't get the same one twice.</li>
 <li><b>Usage counts.</b> How many assistant questions you asked and what they cost, so nobody runs up a bill.</li>
+<li><b>How you use the app, only if you say yes.</b> For two weeks I'm counting which screens and buttons people use, so I can put the useful things first. Headroom asks you once, and counts nothing unless you tap yes. Each record holds only your account, the time, whether you were on a phone or a computer, and a short label like "opened Budget" or "tapped the forecast". It never holds balances, transactions, merchants, account names or anything you type.</li>
 </ul>
-<p>Headroom has no ads, analytics or tracking tools.</p>
+<p>Headroom has no ads and no outside analytics or tracking tools. The two-week count above stays in Headroom's own database. I use Claude, made by Anthropic, to help me read it, and nobody else gets it.</p>
 <h2>How it's used</h2>
 <p>Only to run Headroom for you: show your balances, spending, budget, upcoming bills, cash forecast, goals and net worth; send the alerts you turned on; and answer your questions in the assistant. Headroom only reads your data. It can't move money or make payments.</p>
 <h2>Who else handles it</h2>
@@ -64,6 +65,7 @@ html.dark mark.blank{background:#422006;color:#FCD34D}
 <ul>
 <li>When you disconnect a bank, Headroom stops getting new data from it right away. Its past transactions stay until you delete that bank's history or your account.</li>
 <li>When you delete a bank's history, or your account, that data is removed from the live database right away.</li>
+<li>The two-week count of how you use the app is the one exception: each record is erased by itself after 45 days.</li>
 </ul>
 <p>Copies in Supabase's backups are erased within 7 days.</p>
 <h2>Your choices</h2>
@@ -72,10 +74,11 @@ html.dark mark.blank{background:#422006;color:#FCD34D}
 <li><b>Delete a bank's history:</b> removes that bank and everything recorded for it.</li>
 <li><b>Reset:</b> disconnects all your banks and clears synced and imported transactions. Budgets and goals stay.</li>
 <li><b>Delete my account</b> (Settings, Account): disconnects every bank at Plaid and permanently erases your account and everything in it. All that remains is a short log line that a bank was once linked (the bank's name and a connection number), with nothing that points to you.</li>
+<li><b>Stop the usage count</b> (Settings, Account): counting stops and everything it recorded about you is erased.</li>
 <li><b>Ask me:</b> ask me directly, or email imdragovich@gmail.com, to see what Headroom has about you, correct it, or have it deleted. I'll answer within 30 days.</li>
 </ul>
 <h2>Who can see your data</h2>
-<p>Each person sees only their own data, and the database itself enforces that. The keys Plaid issues for your banks stay on Headroom's server and never reach the app on your phone. As the person who runs Headroom, I can see each person's assistant usage and which banks they've connected, to manage costs and fix connection problems. I can also reach the database to keep Headroom running. I only look at someone's financial data when they ask me for help or to fix a problem.</p>
+<p>Each person sees only their own data, and the database itself enforces that. The keys Plaid issues for your banks stay on Headroom's server and never reach the app on your phone. As the person who runs Headroom, I can see each person's assistant usage and which banks they've connected, to manage costs and fix connection problems. If you said yes to the usage count, I can see which screens and buttons you used and when. I can also reach the database to keep Headroom running. I only look at someone's financial data when they ask me for help or to fix a problem.</p>
 <h2>Changes</h2>
 <p>If this policy changes, the date at the top changes too, and I'll let you know in the app.</p>
 </div>
