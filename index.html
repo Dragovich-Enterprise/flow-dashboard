@@ -181,6 +181,8 @@ html.calm .mini-bars i{animation:none}
 .cicon{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:17px;flex:0 0 auto}
 .txmain{flex:1;min-width:0}.txname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
 .txsub{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txsub.hashed{display:flex;flex-wrap:wrap;gap:0 5px;height:17.4px}.txhash{display:flex;gap:5px;max-width:100%;min-width:0}.txhash .txday{flex:none}
+.txrest{flex:1 1 40px;min-width:0;overflow:hidden;text-overflow:ellipsis}.txhash .tagp{min-width:28px;overflow:hidden;text-overflow:ellipsis;padding:0 6px;line-height:17px}
 .txamt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .txamt.in{color:var(--accent-d)}.txamt.dim{color:var(--mute);text-decoration:line-through;text-decoration-color:#A8A29E}
 .txamt.tr{color:var(--mute)}
@@ -2221,11 +2223,14 @@ function txRowHTML(t, opts = {}) {
   const amtCls = k === "income" || k === "refund" ? "in" : k === "excluded" ? "dim" : k === "transfer" ? "tr" : "";
   const sign = t.amount < 0 ? "+" : "−";
   const tags = [t.pending ? '<span class="pill">pending</span>' : "", k === "transfer" ? '<span class="pill blue">transfer</span>' : "", k === "excluded" ? '<span class="pill">excluded</span>' : "",
-    k === "refund" ? '<span class="pill ok">refund</span>' : "", t.manual ? '<span class="pill">added</span>' : "", t.split_of ? '<span class="pill">split</span>' : "", S.flags[t.transaction_id] ? '<span class="pill warn">⚠ unusual</span>' : "", ...txTags(t).map(tagPill)].join(" ");
-  const sub = [opts.date ? shortDate(t.date) : "", pretty(c), acctName(t.account_id), t.notes ? "📝 " + t.notes : ""].filter(Boolean).map(esc).join(" · ");
+    k === "refund" ? '<span class="pill ok">refund</span>' : "", t.manual ? '<span class="pill">added</span>' : "", t.split_of ? '<span class="pill">split</span>' : "", S.flags[t.transaction_id] ? '<span class="pill warn">⚠ unusual</span>' : ""].join(" ");
+  // #tags lead the second line at their full width; the category and account after them are what gets cut, or drops out of sight (wraps below the one line) when under 40px is left
+  const day = opts.date ? shortDate(t.date) : "", rest = [pretty(c), acctName(t.account_id), t.notes ? "📝 " + t.notes : ""], hash = txTags(t).filter(g => g.id !== opts.tag);
+  const sub = hash.length ? `<span class="txhash">${day ? `<span class="txday">${esc(day)}</span>` : ""}${hash.map(tagPill).join("")}</span><span class="txrest">${rest.filter(Boolean).map(esc).join(" · ")}</span>`
+    : [day, ...rest].filter(Boolean).map(esc).join(" · ");
   return `<div class="txrow ${S.sel.has(t.transaction_id) ? "sel" : ""}" data-tx="${esc(t.transaction_id)}">
     <input type="checkbox" class="txcheck" ${S.sel.has(t.transaction_id) ? "checked" : ""} tabindex="-1" aria-label="Select">
-    ${catIcon(c)}<div class="txmain"><div class="txname">${esc(tname(t))} ${tags}</div><div class="txsub">${sub}</div></div>
+    ${catIcon(c)}<div class="txmain"><div class="txname">${esc(tname(t))} ${tags}</div><div class="txsub${hash.length ? " hashed" : ""}">${sub}</div></div>
     <div class="txamt ${amtCls}">${sign}${money2(Math.abs(t.amount))}</div></div>`;
 }
 function bindRows(root) {
@@ -5953,7 +5958,7 @@ function openTag(id) {
     <div class="btns" style="margin-bottom:6px"><button class="primary mini" id="tgPick">Add or remove charges</button><button class="mini" id="tgEdit">Edit</button>
       <button class="mini" id="tgArch">${g.archived ? "Bring back" : "Mark finished"}</button><button class="mini danger" id="tgDel">Delete tag</button></div>
     ${cats.length ? `<h3 class="inch">By category</h3>${cats.map(([c, v]) => `<div class="rowline" data-c="${esc(c)}" style="cursor:pointer"><span>${catIcon(c, 24)}${esc(pretty(c))}</span><b>${money(v)}</b></div>`).join("")}` : ""}
-    <h3 class="inch">Charges</h3>${list.length ? `<div class="txlist">${list.map(t => txRowHTML(t, { date: true })).join("")}</div>` : `<div class="mute">Nothing tagged yet.</div>`}`);
+    <h3 class="inch">Charges</h3>${list.length ? `<div class="txlist">${list.map(t => txRowHTML(t, { date: true, tag: g.id })).join("")}</div>` : `<div class="mute">Nothing tagged yet.</div>`}`);
   bindRows($("mBody"));
   $("mBody").querySelectorAll("[data-c]").forEach(r => r.onclick = () => drillTx(`#${g.name} · ${pretty(r.dataset.c)}`, "Tagged charges", () => tagTx(g).filter(t => isSpendish(t) && eff(t) === r.dataset.c), "amt"));
   $("tgPick").onclick = () => pickTagTx(g);
