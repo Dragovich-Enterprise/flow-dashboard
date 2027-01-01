@@ -2609,7 +2609,7 @@ const AI_TOOLS = {
     const n = netWorth();
     return { net_worth: r0(n.net), assets: r0(n.a), owed: r0(n.l), change_30_days: nwChange(30), change_90_days: nwChange(90),
       groups: [...GROUPS.map(([title, f]) => ({ group: title, accounts: shownAccts().filter(f).map(a => ({ name: a.nickname || a.name, balance: r0(Number(a.current_balance || 0)) })) })),
-        { group: "Added by hand (the person's own estimates)", accounts: manualAll().map(x => ({ name: x.name, kind: manualLabel(x), [isDebtKind(x.kind) ? "owed" : "value"]: r0(Number(x.value || 0)), updated: String(x.updated_at || "").slice(0, 10) })) }].filter(g => g.accounts.length) };
+        { group: "Added by hand (the person's own estimates)", accounts: manualAll().map(x => ({ name: x.name, kind: manualLabel(x), [isDebtKind(x.kind) ? "owed" : "value"]: r0(Number(x.value || 0)), updated: String(x.updated_at || "").slice(0, 10), counted_since: manualFirst(x) })) }].filter(g => g.accounts.length) };
   },
   propose_budget_change({ category, new_amount }) {
     const c = resolveCat(category, true);
@@ -3950,7 +3950,7 @@ function drawCharts() {
 /** Net worth over time, rebuilt from today's balances by undoing each day's cash and card activity.
  *  An account only counts from the first day Headroom has real numbers for it: a bank from the first transaction it
  *  sent (or its first recorded balance, if it has sent none), an investment from its rebuilt or recorded history, and
- *  something you added by hand from its first saved value. Before that it's $0, so the line steps on the day it joins.
+ *  something you added by hand from its first saved value (straight lines between the ones after it). Before that it's $0, so the line steps on the day it joins.
  *  Those steps are kept apart (adj), so changes over a range don't count an account joining as money gained.
  *  Split parts are skipped: the original charge already carries the full amount. CSV imports count (they reach back
  *  before what the bank sent through Plaid). */
@@ -6055,17 +6055,24 @@ const manualDebts = () => manualAll().filter(x => isDebtKind(x.kind));
 const manualInCash = x => x.kind === "cash" || isDebtKind(x.kind);
 /** The first day a manual item has a value: its first saved value, else the day it was added. */
 const manualFirst = x => { const h = manualHist()[x.id]; return h && h.length ? h[0].d : String(x.created_at || todayISO()).slice(0, 10); };
-/** A manual item's value on a day: the latest value saved on or before it; $0 before it was added. */
+/** A manual item's saved values, oldest first. Call manualEdited() after changing S.manualVals without a full redraw. */
 function manualHist() {
   if (S._mh && S._mh.v === S._ver && S._mh.n === (S.manualVals || []).length) return S._mh.r;
   const r = {}; (S.manualVals || []).forEach(v => (r[v.account_id] = r[v.account_id] || []).push({ d: v.day, v: Number(v.value) || 0 }));
   Object.values(r).forEach(a => a.sort((x, y) => x.d < y.d ? -1 : 1));
   S._mh = { v: S._ver, n: (S.manualVals || []).length, r }; return r;
 }
+const manualEdited = () => { S._mh = null; };
+/** A manual item's value on a day: a straight line between the values saved for it (an estimate, like past values on a linked
+ *  investment), $0 before the first one. The last stretch runs to today's value if that isn't what was saved last. */
 function manualOn(x, d) {
+  const now = Number(x.value) || 0, today = todayISO(), h = manualHist()[x.id];
   if (d < manualFirst(x)) return 0;
-  const h = manualHist()[x.id]; if (!h || !h.length || d >= todayISO()) return Number(x.value) || 0;
-  let v = h[0].v; for (const p of h) { if (p.d <= d) v = p.v; else break; } return v;
+  if (!h || !h.length || d >= today) return now;
+  let a = h[0], b = { d: today, v: now };
+  for (const p of h) { if (p.d <= d) a = p; else { if (p.d < today) b = p; break; } }
+  if (a.v === b.v) return a.v;
+  const n = dnum(b.d) - dnum(a.d); return n > 0 ? a.v + (b.v - a.v) * (dnum(d) - dnum(a.d)) / n : b.v;
 }
 /** Net effect of manual items on net worth on a day (debts subtract). */
 const manualNet = (d, cashOnly) => manualAll().reduce((s, x) => cashOnly && !manualInCash(x) ? s : s + (isDebtKind(x.kind) ? -1 : 1) * manualOn(x, d), 0);
@@ -6074,7 +6081,6 @@ const manualAsAcct = x => ({ account_id: "man:" + x.id, nickname: x.name, name: 
 const manualLabel = x => (MKINDS[x.kind] || ["Other"])[0];
 function editManual(x) {
   const isNew = !x, v = x || { name: "", kind: "home", value: "", notes: "" };
-  const hist = x ? (manualHist()[x.id] || []).slice(-6).reverse() : [];
   const opt = debt => Object.entries(MKINDS).filter(([, k]) => !!k[2] === debt).map(([k, l]) => `<option value="${k}" ${v.kind === k ? "selected" : ""}>${l[1]} ${l[0]}</option>`).join("");
   openLayer("sheet", isNew ? "Add an asset or debt" : v.name, isNew ? "For things your banks don't send: a home, a car, cash, a 401(k) or a loan" : `${manualLabel(v)} · updated ${fmtDay(v.updated_at)}`, `
     <div class="form2">
@@ -6083,11 +6089,12 @@ function editManual(x) {
       <div class="full"><label class="lbl" for="mkVal" id="mkValL">${isDebtKind(v.kind) ? "What you owe now" : "What it's worth now"}</label><input id="mkVal" type="number" min="0" step="100" inputmode="decimal" value="${v.value === "" ? "" : Number(v.value)}"></div>
       <div class="full"><label class="lbl" for="mkNote">Note <span class="mute">(optional)</span></label><textarea id="mkNote" rows="2" maxlength="500" placeholder="e.g. Zillow estimate, payoff letter">${esc(v.notes || "")}</textarea></div>
     </div>
-    ${hist.length > 1 ? `<h3 class="inch">Past values</h3>${hist.map(p => `<div class="kv"><span>${esc(shortDate(p.d))}</span><span>${money2(p.v)}</span></div>`).join("")}` : ""}
-    <div class="mute" style="font-size:13px;margin-top:10px">Counts in net worth${isNew ? "" : " from now on"}. Update the value now and then; each update is kept so the net worth chart shows the change on its date.</div>
+    ${isNew ? "" : `<h3 class="inch">Past values</h3><div id="mkPast"></div>`}
+    ${isNew ? `<div class="mute" style="font-size:13px;margin-top:10px">Counts in net worth from today. Once it's added, open it to enter past values.</div>` : ""}
     <div class="btns sheetbtns" style="justify-content:space-between"><div class="btns"><button class="primary" id="mkSave">${isNew ? "Add" : "Save"}</button><button id="mkCancel">Cancel</button></div>${isNew ? "" : `<button class="danger mini" id="mkDel">Delete</button>`}</div>`);
   $("mkKind").onchange = () => { $("mkValL").textContent = isDebtKind($("mkKind").value) ? "What you owe now" : "What it's worth now"; };
   $("mkCancel").onclick = () => closeLayer("sheet");
+  if (!isNew) renderManualPast(x);
   $("mkSave").onclick = async () => {
     const name = $("mkName").value.trim().slice(0, 60) || manualLabel({ kind: $("mkKind").value }), val = Math.max(0, Number($("mkVal").value) || 0);
     if ($("mkVal").value === "") return toast(isDebtKind($("mkKind").value) ? "Type what you owe" : "Type what it's worth", true);
@@ -6108,6 +6115,29 @@ function editManual(x) {
     const { error } = await db.from("manual_accounts").delete().eq("id", x.id); if (error) return toast(error.message, true);
     S.manual = manualAll().filter(y => y.id !== x.id); S.manualVals = (S.manualVals || []).filter(p => p.account_id !== x.id);
     closeLayer("sheet"); renderAll(); toast("Deleted");
+  };
+}
+/** Values from before today for something added by hand, e.g. $0 on the day a 401(k) was opened. Saved as they're added, apart from
+ *  the rest of the sheet, so nothing typed above is lost. Today's value is the one in the form. */
+function renderManualPast(x, all) {
+  const el = $("mkPast"), today = todayISO(), list = (manualHist()[x.id] || []).filter(p => p.d < today).reverse(), show = all ? list : list.slice(0, 5);
+  el.innerHTML = `${show.map(p => `<div class="rowline"><span>${esc(shortDate(p.d))}</span><span style="display:flex;gap:10px;align-items:center"><b>${money2(p.v)}</b><button class="mini ghost" data-del="${p.d}" aria-label="Remove ${esc(shortDate(p.d))}">✕</button></span></div>`).join("")}
+    ${show.length < list.length ? `<div class="ivmore"><a class="link" id="mpAll">Show all ${list.length}</a></div>` : ""}
+    <div class="pvform"><input type="date" id="mpD" min="1950-01-01" max="${dstr(dnum(today) - 1)}" aria-label="Date"><input type="number" id="mpV" inputmode="decimal" min="0" step="0.01" placeholder="Value" aria-label="Value on that date"><button class="mini primary" id="mpAdd">Add</button></div>
+    <div class="mute" style="font-size:13px;margin-top:10px">${list.length ? "" : isDebtKind(x.kind) ? "Add what you owed on an earlier date. " : "Add what it was worth before, like $0 on the day it opened. "}Net worth fills the days in between with a straight line, as an estimate.</div>`;
+  const redraw = open => { manualEdited(); renderAll(); if ($("mkPast") === el) renderManualPast(x, open); };
+  if ($("mpAll")) $("mpAll").onclick = () => renderManualPast(x, true);
+  el.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { b.disabled = true;
+    const { error } = await db.from("manual_values").delete().eq("account_id", x.id).eq("day", b.dataset.del); if (error) { b.disabled = false; return toast(error.message, true); }
+    S.manualVals = (S.manualVals || []).filter(p => !(p.account_id === x.id && p.day === b.dataset.del)); redraw(all); });
+  $("mpAdd").onclick = async () => {
+    const d = $("mpD").value, v = Math.round(Number($("mpV").value) * 100) / 100;
+    if (!d || !(v >= 0) || $("mpV").value === "") return toast("Pick a date and enter the value", true);
+    if (d >= todayISO()) return toast("Use a date before today", true);
+    if (d < "1950-01-01") return toast("Check the year", true);
+    const pt = { account_id: x.id, day: d, value: v }; $("mpAdd").disabled = true;
+    const { error } = await db.from("manual_values").upsert(pt, { onConflict: "account_id,day" }); if (error) { $("mpAdd").disabled = false; return toast(error.message, true); }
+    S.manualVals = (S.manualVals || []).filter(p => !(p.account_id === x.id && p.day === d)).concat(pt); redraw(all || list.filter(p => p.d > d).length >= 5); toast("Added");
   };
 }
 /** "Add account": link a bank, or add something by hand. */
